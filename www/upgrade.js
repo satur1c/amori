@@ -172,6 +172,12 @@ document.addEventListener("submit",e=>{
 });
 document.addEventListener("click",e=>{if(e.target.closest("[data-toggle],[data-delete-task],[data-save-name],[data-reset]"))queueMicrotask(schedule)});
 document.addEventListener("change",e=>{if(e.target.id==="remind")queueMicrotask(()=>e.target.checked?enableReminders():schedule())});
+theme=function(){
+ const palettes={cream:["#b08ac6","#453353","#4c3649","#354455"],lavender:["#c5a1df","#4d3b63","#54394f","#414264"],blue:["#91b6d2","#35495c","#4c3649","#354455"]};
+ const [accent,soft,peach,blue]=palettes[state.settings.theme]||palettes.cream;
+ const root=document.documentElement;
+ root.style.setProperty("--accent",accent);root.style.setProperty("--soft",soft);root.style.setProperty("--peach",peach);root.style.setProperty("--blue",blue);
+};
 render();
 if(state.onboarded&&state.settings.remind)schedule();
 })();
