@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
-    "check": "node --check www/app.js"
+    "check": "node --check www/app.js && node --check www/upgrade.js"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.0",
