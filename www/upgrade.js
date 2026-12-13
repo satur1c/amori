@@ -35,9 +35,9 @@ function wizard(){
 function finishWizard(){
  const a=A(); if(a.nickname)state.name=a.nickname;
  const categoryFor=title=>/зуб|умыт|душ|одежд/.test(title.toLowerCase())?"Гигиена":/лоток|питом|кош|собак/.test(title.toLowerCase())?"Дом":/лекар|самочувств/.test(title.toLowerCase())?"Здоровье":/завтрак|вода|поесть|готовить|продукт/.test(title.toLowerCase())?"Питание":/спать|кровать/.test(title.toLowerCase())?"Сон":"Дом";
- [...a.daily,...a.responsibilities].forEach(t=>addTask(t,categoryFor(t),a.sleep||"08:00",/лекар|кормить|лоток/.test(t.toLowerCase())));
+ [...a.daily,...a.responsibilities].forEach(t=>{addTask(t,categoryFor(t),a.sleep||"08:00",/лекар|кормить|лоток/.test(t.toLowerCase()));const item=state.tasks.find(x=>x.title.toLowerCase()===t.toLowerCase());if(item&&!item.time)item.time=a.sleep||"08:00";});
  [...a.aims,a.customAim?.trim()].filter(Boolean).forEach(t=>{if(!state.goals.some(g=>g.title===t))state.goals.push({id:id(),title:t,step:"Выбрать один посильный шаг",why:"Моя личная цель"})});
- state.onboarded=true;save();tab="today";baseRender();schedule();
+ state.onboarded=true;save();tab="today";render();schedule();
  notice("Твой план готов. Его можно изменить в любой момент.");
 }
 const baseRender=render;
@@ -90,9 +90,10 @@ schedule=async function(){
  scheduleBusy=true;
  try{
   const p=await LocalNotifications.checkPermissions();
-  if(p.display!=="granted"||!state.settings.remind)return;
   const old=await LocalNotifications.getPending();
-  if(old.notifications.length)await LocalNotifications.cancel({notifications:old.notifications});
+  const owned=old.notifications.filter(n=>Number(n.id)>=1000&&Number(n.id)<1100);
+  if(owned.length)await LocalNotifications.cancel({notifications:owned});
+  if(p.display!=="granted"||!state.settings.remind)return;
   const entries=[];
   const base=new Date();
   const am=A(),quietFrom=am.mentor.quietFrom||"22:00",quietTo=am.mentor.quietTo||"08:00";
@@ -170,7 +171,7 @@ document.addEventListener("submit",e=>{
  }
 });
 document.addEventListener("click",e=>{if(e.target.closest("[data-toggle],[data-delete-task],[data-save-name],[data-reset]"))queueMicrotask(schedule)});
-document.addEventListener("change",e=>{if(e.target.id==="remind"&&e.target.checked)queueMicrotask(enableReminders)});
+document.addEventListener("change",e=>{if(e.target.id==="remind")queueMicrotask(()=>e.target.checked?enableReminders():schedule())});
 render();
 if(state.onboarded&&state.settings.remind)schedule();
 })();
