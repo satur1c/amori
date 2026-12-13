@@ -40,6 +40,25 @@ jobs:
         run: npx cap add android
       - name: Synchronize Capacitor plugins and assets
         run: npx cap sync android
+      - name: Generate AMORI launcher icons
+        run: |
+          python3 -m pip install --quiet Pillow
+          python3 - <<'PY'
+          from PIL import Image, ImageOps
+          from pathlib import Path
+          source = Image.open("icon.png").convert("RGBA")
+          res = Path("android/app/src/main/res")
+          for density, size in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
+              folder = res / ("mipmap-" + density)
+              folder.mkdir(parents=True, exist_ok=True)
+              icon = ImageOps.fit(source, (size,size), method=Image.Resampling.LANCZOS)
+              for name in ("ic_launcher", "ic_launcher_round"):
+                  icon.save(folder / (name + ".png"))
+          # Use the custom bitmap on Android 8+ too, instead of the default adaptive robot.
+          for folder in res.glob("mipmap-anydpi*"):
+              for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
+                  (folder / name).unlink(missing_ok=True)
+          PY
       - name: Build debug APK
         working-directory: android
         run: |
