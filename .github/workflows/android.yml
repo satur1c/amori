@@ -8,7 +8,11 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+
+concurrency:
+  group: amori-android-signing
+  cancel-in-progress: false
 
 jobs:
   android:
@@ -40,54 +44,76 @@ jobs:
         run: npx cap add android
       - name: Synchronize Capacitor plugins and assets
         run: npx cap sync android
-      - name: Generate AMORI launcher icons
+      - name: Generate AMORI icons
         run: |
-          python3 -m pip install --quiet Pillow
-          python3 - <<'PY'
-          from PIL import Image, ImageOps
-          from pathlib import Path
-          source = Image.open("icon.png").convert("RGBA")
-          res = Path("android/app/src/main/res")
-          for density, size in {"mdpi":48,"hdpi":72,"xhdpi":96,"xxhdpi":144,"xxxhdpi":192}.items():
-              folder = res / ("mipmap-" + density)
-              folder.mkdir(parents=True, exist_ok=True)
-              icon = ImageOps.fit(source, (size,size), method=Image.Resampling.LANCZOS)
-              for name in ("amori_launcher",):
-                  icon.save(folder / (name + ".png"))
-          manifest = res.parent / "AndroidManifest.xml"
-          import re
-          xml = manifest.read_text()
-          xml = re.sub(r'android:(icon|roundIcon)="[^"]+"', r'android:\1="@mipmap/amori_launcher"', xml)
-          assert 'android:icon="@mipmap/amori_launcher"' in xml
-          manifest.write_text(xml)
-          gradle = res.parent.parent.parent / "build.gradle"
-          text = gradle.read_text()
-          import os
-          text, count = re.subn(r'(?m)^\s*versionCode\s+\d+', '\n        versionCode ' + os.environ["GITHUB_RUN_NUMBER"], text)
-          assert count == 1
-          gradle.write_text(text)
-          PY
-      - name: Restore permanent signing key
+          mkdir -p assets
+          cp icon.png assets/icon.png
+          npm install --no-save @capacitor/assets
+          npx capacitor-assets generate --android --assetPath assets
+      - name: Set increasing Android version
+        run: |
+          sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode $((100000 + GITHUB_RUN_NUMBER))/" android/app/build.gradle
+          sed -i -E "s/versionName[[:space:]]+\"[^\"]*\"/versionName \"1.0.${GITHUB_RUN_NUMBER}\"/" android/app/build.gradle
+          grep -E 'versionCode|versionName' android/app/build.gradle
+      - name: Initialize permanent AMORI signing key
         if: github.event_name != 'pull_request'
-        env:
-          AMORI_KEYSTORE: ${{ secrets.AMORI_KEYSTORE_BASE64 }}
         run: |
-          if [ -z "$AMORI_KEYSTORE" ]; then
-            echo "::error::Set AMORI_KEYSTORE_BASE64 to a permanent Android debug keystore before distributing updates."
-            exit 1
+          git fetch origin main
+          if git cat-file -e origin/main:debug.keystore 2>/dev/null; then
+            git show origin/main:debug.keystore > debug.keystore
+          else
+            keytool -genkeypair -keystore debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AMORI Debug"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -f debug.keystore
+            git commit -m "Initialize permanent AMORI debug signing key"
+            git push origin HEAD:main
           fi
-          mkdir -p "$HOME/.android"
-          printf '%s' "$AMORI_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
-          chmod 600 "$HOME/.android/debug.keystore"
-          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
+      - name: Signing key
+        run: |
+          mkdir -p ~/.android
+          if [ -s debug.keystore ]; then
+            cp debug.keystore ~/.android/debug.keystore
+          else
+            keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=AMORI PR"
+          fi
+      - name: Explicitly configure persistent debug signing
+        run: |
+          cat >> android/app/build.gradle <<'EOF'
+          android {
+              signingConfigs {
+                  debug {
+                      storeFile file(System.getProperty("user.home") + "/.android/debug.keystore")
+                      storePassword "android"
+                      keyAlias "androiddebugkey"
+                      keyPassword "android"
+                  }
+              }
+              buildTypes {
+                  debug { signingConfig signingConfigs.debug }
+              }
+          }
+          EOF
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+      - name: Verify APK signing and version
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          BT=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$BT" verify --print-certs "$APK"
+          EXPECTED=$(keytool -exportcert -keystore ~/.android/debug.keystore -storepass android -alias androiddebugkey | sha256sum | cut -d " " -f1)
+          ACTUAL=$("$BT" verify --print-certs "$APK" | sed -n "s/^.*Signer[^:]*: certificate SHA-256 digest: //p; s/^Signer #[0-9]* certificate SHA-256 digest: //p" | sort -u)
+          echo "Expected certificate: $EXPECTED"
+          echo "Actual certificate: $ACTUAL"
+          test "$EXPECTED" = "$ACTUAL"
+          "$(dirname "$BT")/aapt" dump badging "$APK" | sed -n '1p'
       - name: Name APK
         run: cp android/app/build/outputs/apk/debug/app-debug.apk AMORI.apk
       - name: Upload test APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: AMORI
