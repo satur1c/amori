@@ -52,22 +52,45 @@ jobs:
               folder = res / ("mipmap-" + density)
               folder.mkdir(parents=True, exist_ok=True)
               icon = ImageOps.fit(source, (size,size), method=Image.Resampling.LANCZOS)
-              for name in ("ic_launcher", "ic_launcher_round"):
+              for name in ("amori_launcher",):
                   icon.save(folder / (name + ".png"))
-          # Use the custom bitmap on Android 8+ too, instead of the default adaptive robot.
-          for folder in res.glob("mipmap-anydpi*"):
-              for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
-                  (folder / name).unlink(missing_ok=True)
+          manifest = res.parent / "AndroidManifest.xml"
+          import re
+          xml = manifest.read_text()
+          xml = re.sub(r'android:(icon|roundIcon)="[^"]+"', r'android:\1="@mipmap/amori_launcher"', xml)
+          assert 'android:icon="@mipmap/amori_launcher"' in xml
+          manifest.write_text(xml)
+          gradle = res.parent.parent.parent / "build.gradle"
+          text = gradle.read_text()
+          import os
+          text, count = re.subn(r'(?m)^\s*versionCode\s+\d+', '\n        versionCode ' + os.environ["GITHUB_RUN_NUMBER"], text)
+          assert count == 1
+          gradle.write_text(text)
           PY
+      - name: Restore permanent signing key
+        if: github.event_name != 'pull_request'
+        env:
+          AMORI_KEYSTORE: ${{ secrets.AMORI_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$AMORI_KEYSTORE" ]; then
+            echo "::error::Set AMORI_KEYSTORE_BASE64 to a permanent Android debug keystore before distributing updates."
+            exit 1
+          fi
+          mkdir -p "$HOME/.android"
+          printf '%s' "$AMORI_KEYSTORE" | base64 --decode > "$HOME/.android/debug.keystore"
+          chmod 600 "$HOME/.android/debug.keystore"
+          keytool -list -keystore "$HOME/.android/debug.keystore" -storepass android -alias androiddebugkey >/dev/null
       - name: Build debug APK
         working-directory: android
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+      - name: Name APK
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk AMORI.apk
       - name: Upload test APK
         uses: actions/upload-artifact@v4
         with:
-          name: AMORI-debug-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          name: AMORI
+          path: AMORI.apk
           if-no-files-found: error
           retention-days: 14
