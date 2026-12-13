@@ -29,6 +29,7 @@ const steps=[
 function wizard(){
  const n=Math.min(A().wizard||0,stages.length-1);
  const root=$("#app"); if(!root)return;
+ document.querySelector(".nav")?.remove();
  root.innerHTML='<div class="am-wizard"><header class="am-wiz-header"><div class="am-logo">AMORI</div><span>Знакомство · '+(n+1)+'/'+stages.length+'</span></header><div class="am-progress"><div style="width:'+((n+1)/stages.length*100)+'%"></div></div><section class="am-wizard-card"><span class="am-over">ТВОЙ ПЕРСОНАЛЬНЫЙ МИР</span><h1>'+stages[n]+'</h1>'+steps[n]()+'<div class="am-wiz-actions">'+(n?'<button class="secondary" data-am-back>Назад</button>':'')+'<button class="primary" data-am-next>'+(n===stages.length-1?'Создать мой план':'Дальше')+'</button></div><button class="am-skip" data-am-skip>'+(n===stages.length-1?'':'Пропустить этап')+'</button></section><p class="am-footer">Данные пока хранятся локально без шифрования. Медицинскую информацию вводить необязательно.</p></div>';
  const selector=root.querySelector('[data-am-mentor="tone"]');if(selector)selector.value=A().mentor.tone||"strict";
 }
