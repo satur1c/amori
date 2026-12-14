@@ -5,8 +5,7 @@ const now=()=>new Date();
 const day=()=>routineDate(new Date());
 const id=()=>crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`;
 const categories=['Гигиена','Дом','Питание','Сон','Здоровье','Общение','Работа','Отдых'];
-const seeds=[['Почистить зубы','Гигиена','daily',true],['Умыться','Гигиена','daily',true],['Принять душ','Гигиена','weekly',false],['Сменить одежду','Гигиена','daily',false],['Позавтракать','Питание','daily',true],['Пообедать','Питание','daily',false],['Поужинать','Питание','daily',false],['Выпить воды','Питание','daily',true],['Убрать 5 минут','Дом','daily',false],['Помыть посуду','Дом','daily',false],['Вынести мусор','Дом','weekly',false],['Сменить постельное бельё','Дом','weekly',false],['Постирать одежду','Дом','weekly',false],['Проветрить комнату','Дом','daily',false],['Проверить сообщения','Общение','daily',false],['Сделать перерыв','Отдых','daily',false],['Прогуляться','Здоровье','daily',false],['Подготовиться ко сну','Сон','daily',true],['Проверить список покупок','Дом','weekly',false],['Уделить время хобби','Отдых','weekly',false]];
-const defaults=()=>({version:1,onboarded:false,name:'',energy:2,mood:{},tasks:seeds.map(([title,category,frequency,essential])=>({id:id(),title,category,frequency,essential,enabled:true})),completed:{},meds:[],intakes:{},goals:[],habits:[],journal:[],settings:{remind:false,theme:'cream',strict:'gentle'}});
+const defaults=()=>({version:1,onboarded:false,name:'',energy:2,mood:{},tasks:[],completed:{},meds:[],intakes:{},goals:[],habits:[],journal:[],settings:{remind:false,theme:'cream',strict:'gentle'}});
 let state;try{state={...defaults(),...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch{state=defaults()}
 let tab='today',modal='',toastTimer;
 const $=sel=>document.querySelector(sel);
@@ -68,7 +67,8 @@ function wizardPage() {
     ? '<small>Шаг '+(wizard+1)+' из '+questions.length+'</small><h1>'+question[0]+'</h1>'+
       '<form data-new="wizard">'+field('answer','Твой ответ',
         question[1]==='wake'||question[1]==='sleep'?'time':'text',state.profile[question[1]]||'')+
-      '<div class="wizard-actions">'+back+'<button class="primary" type="submit">Продолжить</button></div></form>'
+      '<div class="wizard-actions">'+back+'<button class="primary" type="submit">Продолжить</button></div></form>'+
+      (wizard === 0 ? '<button class="secondary galaxy-wide" type="button" data-wizardfinish>Сразу к настройке дел</button>' : '')
     : '<h1>Анкета заполнена</h1><div class="wizard-actions">'+back+
       '<button class="primary" type="button" data-wizardfinish>Настроить распорядок</button></div>';
   return '<div class="app"><div class="brand">AMORI</div>'+
@@ -144,7 +144,7 @@ function guideSession(t){state.guided=state.guided||{};let k=day()+':'+t.id;retu
 function guideView(t){let c=guideConfig(t),g=guideSession(t);if(guideSettings)return '<h2>Настройка задания</h2>'+form('guide',field('time','Время','time',c.time)+(t.plan?'<p class="note">Повтор и дни недели можно изменить в разделе «Дела».</p>':'<label>Дни недели</label><div class="choicegrid">'+['Вс','Пн','Вт','Ср','Чт','Пт','Сб'].map((n,i)=>'<label><input type="checkbox" name="weekday" value="'+i+'" '+(c.days.includes(i)?'checked':'')+'> '+n+'</label>').join('')+'</div>')+'<label>Подтверждение</label><select name="mode">'+[['steps','Пошаговое выполнение'],['math','Шаги и математическое задание'],['timer','Шаги и таймер'],['qr','QR-код и шаги']].map(([v,l])=>'<option value="'+v+'" '+(c.mode===v?'selected':'')+'>'+l+'</option>').join('')+'</select>'+field('seconds','Таймер, секунд','number',c.seconds)+field('repeat','Повтор через минут','number',c.repeat)+field('count','Количество повторов (0–12)','number',c.count)+'<label>Наставник</label><select name="tone">'+[['gentle','Мягкий'],['firm','Настойчивый'],['strict','Строгий']].map(([v,l])=>'<option value="'+v+'" '+(c.tone===v?'selected':'')+'>'+l+'</option>').join('')+'</select><label><input type="checkbox" name="enabled" '+(c.enabled?'checked':'')+'> Уведомления</label><label><input type="checkbox" name="sound" '+(c.sound?'checked':'')+'> Звук</label><label><input type="checkbox" name="vibrate" '+(c.vibrate?'checked':'')+'> Вибрация</label><label>Этапы, каждый с новой строки</label><textarea name="steps">'+safe(c.steps.join('\n'))+'</textarea>','Сохранить настройки');let remaining=Math.max(0,Math.ceil((g.start+c.seconds*1000-Date.now())/1000));return '<small>ЗАДАНИЕ · '+Math.min(g.step+1,c.steps.length)+' / '+c.steps.length+'</small><h2>'+safe(t.title)+'</h2><p>'+({gentle:'Начни с маленького шага.',firm:'Сейчас выполняем только этот шаг.',strict:'Не откладывай. Начни действие сейчас.'}[c.tone])+'</p><div class="bath-progress"><i style="width:'+100*g.step/c.steps.length+'%"></i></div>'+(g.step<c.steps.length?'<h2>'+safe(c.steps[g.step])+'</h2><button class="primary" data-guidenext>Я действительно выполнила этот шаг</button>':(c.seconds>0||c.mode==='timer')&&(!g.start||remaining>0)?'<h2 id="guideClock">'+(g.start?remaining+' сек':'Запусти таймер')+'</h2><button class="primary" data-guidestart>Начать таймер</button>':c.mode==='math'&&!g.math?'<h3>Реши пример: '+(g.a||(g.a=3+Math.floor(Math.random()*17)))+' + '+(g.b||(g.b=2+Math.floor(Math.random()*12)))+'</h3><input id="guideAnswer" type="number" placeholder="Ответ"><button class="primary" data-guidemath>Проверить</button>':'<button class="primary" data-guidefinish>Подтверждаю, что действие выполнено</button>')+'<div class="choicegrid"><button class="choice" data-guidesnooze="5">Отложить на 5 мин</button><button class="choice" data-guidesnooze="15">Отложить на 15 мин</button><button class="choice" data-guidesettings>Настройки</button><button class="choice" data-guideclose>Закрыть без выполнения</button></div>';}
 const previousGuideRender=render;
 render=function(){previousGuideRender();let t=state.tasks.find(t=>t.id===guidedId);if(!t||!plannerUnlocked())return;let el=document.createElement('div');el.className='modal-bg';el.innerHTML='<section class="modal" role="dialog" aria-modal="true"><button class="secondary" data-guideclose>Закрыть</button>'+(!guideSettings?plannerActivityDetails(t,false):'')+guideView(t)+(!guideSettings&&!routineResolved(t)?'<div class="routine-footer"><button class="subtle routine-refuse" data-routine-refuse="'+safe(t.id)+'">Не хочу выполнять</button></div>':'')+'</section>';$('#app').append(el);};
-document.addEventListener('click',e=>{let b=e.target.closest('button[data-toggle]');if(!b)return;let t=state.tasks.find(t=>t.id===b.dataset.toggle);if(!t)return;e.stopImmediatePropagation();if(finished(t)){if(confirm('Отменить отметку выполнения?')){delete state.completed[day()+':'+t.id];if(state.guided)delete state.guided[day()+':'+t.id];save();schedule();render();}return;}guidedId=t.id;guideSettings=false;render();},true);
+document.addEventListener('click',e=>{let b=e.target.closest('button[data-toggle]');if(!b)return;let t=state.tasks.find(t=>t.id===b.dataset.toggle);if(!t)return;e.stopImmediatePropagation();if(plannerDialog?.kind==='detail')plannerClose();if(finished(t)){if(confirm('Отменить отметку выполнения?')){delete state.completed[day()+':'+t.id];if(state.guided)delete state.guided[day()+':'+t.id];save();schedule();render();}return;}guidedId=t.id;guideSettings=false;render();},true);
 document.addEventListener('submit',e=>{if(e.target.dataset.new!=='guide')return;e.preventDefault();e.stopImmediatePropagation();let t=state.tasks.find(t=>t.id===guidedId);if(!t)return;let fd=new FormData(e.target),f=Object.fromEntries(fd);t.guide={time:routineTime(f.time)?f.time:guideConfig(t).time,days:t.plan?t.plan.days:fd.getAll('weekday').map(Number),mode:f.mode,seconds:Math.max(f.mode==='timer'?10:0,Math.min(7200,Number(f.seconds)||0)),repeat:Math.max(1,Math.min(120,Number(f.repeat)||5)),count:Math.max(0,Math.min(12,Number(f.count)||0)),tone:f.tone,enabled:!!f.enabled,sound:!!f.sound,vibrate:!!f.vibrate,steps:f.steps.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,30)};if(!t.guide.steps.length)t.guide.steps=[t.title];guideSettings=false;save();schedule({ requestPermission: t.guide.enabled });render();},true);
 document.addEventListener('click',e=>{let b=e.target.closest('button');if(!b)return;let d=b.dataset,t=state.tasks.find(t=>t.id===guidedId);if(!t)return;let c=guideConfig(t),g=guideSession(t);if(d.guideclose!==undefined){guidedId='';guideSettings=false;}else if(d.guidesettings!==undefined)guideSettings=true;else if(d.guidenext!==undefined)g.step=Math.min(c.steps.length,g.step+1);else if(d.guidestart!==undefined){if(!g.start)g.start=Date.now();}else if(d.guidemath!==undefined){if(Number($('#guideAnswer').value)!==g.a+g.b){notice('Попробуй ещё раз');return;}g.math=true;}else if(d.guidefinish!==undefined){if(g.step<c.steps.length||((c.seconds>0||c.mode==='timer')&&(!g.start||Date.now()<g.start+c.seconds*1000))||(c.mode==='math'&&!g.math))return;state.completed[day()+':'+t.id]=true;delete state.routineRefusals?.[routineTaskKey(t)];guidedId='';schedule();}else if(d.guidesnooze){let at=new Date(Date.now()+Number(d.guidesnooze)*60000);if(LocalNotifications&&Capacitor.isNativePlatform())LocalNotifications.schedule({notifications:[{id:Math.floor(Math.random()*1000000000)+100000,title:'AMORI · Возвращаемся к делу',body:t.title,schedule:{at,allowWhileIdle:true},extra:{task:t.id,date:routineDate(at)}}]}).catch(()=>notice('Не удалось установить отсрочку'));else notice('Отсрочка уведомления доступна на Android');guidedId='';}else return;save();render();});
 setInterval(()=>{let t=state.tasks.find(t=>t.id===guidedId),el=$('#guideClock');if(!t||!el)return;let g=guideSession(t),c=guideConfig(t);if(g.start){let n=Math.max(0,Math.ceil((g.start+c.seconds*1000-Date.now())/1000));el.textContent=n+' сек';if(!n)render();}},1000);
@@ -162,7 +162,7 @@ function schedule({ requestPermission = false, refreshMedication = false } = {})
     const pending = await LocalNotifications.getPending();
     const timestamp = new Date();
     const notes = [];
-    for (const task of state.tasks) {
+    for (const task of plannerUnlocked() ? state.tasks : []) {
       const guide = guideConfig(task);
       if (!guide.enabled || !routineTime(guide.time)) continue;
       for (let offset = 0; offset < 14; offset++) {
@@ -176,7 +176,7 @@ function schedule({ requestPermission = false, refreshMedication = false } = {})
           const when = new Date(at.getTime() + repeat * guide.repeat * 60000);
           if (when <= timestamp || routineDate(when) !== routineDate(at)) continue;
           notes.push({
-            title: repeat ? 'AMORI · Повторное напоминание' : 'AMORI · Время действовать',
+            title: repeat ? 'AMORI · Повторное напоминание' : 'AMORI · Напоминание',
             body: task.title,
             schedule: { at: when, allowWhileIdle: true },
             extra: { task: task.id, date: routineDate(at) },
@@ -219,9 +219,10 @@ if (LocalNotifications && Capacitor.isNativePlatform()) LocalNotifications.addLi
   }
   const task = state.tasks.find(item => item.id === event.notification.extra?.task);
   if (!plannerUnlocked() || !task?.enabled || !routineTaskOnDay(task,new Date()) || routineIsClosed(task,new Date())) return;
-  guidedId = task.id;
-  guideSettings = false;
+  modal = '';
+  guidedId = '';
   render();
+  plannerShow('detail',{task,key:day()});
 });
 render();
 
