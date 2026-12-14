@@ -77,18 +77,17 @@ function routineSnapshot(date = new Date()) {
   const clock = date.toTimeString().slice(0, 5);
   const dateKey = routineDate(date);
   const current = Math.max(0, routineBlocks.filter(block => starts[block.id] <= clock).length - 1);
-  const blocks = routineBlocks.map((block, index) => {
-    const tasks = state.tasks.filter(task => routineTaskOnDay(task, date) && routineTaskBlock(task) === block.id);
-    const pending = tasks.filter(task => !routineResolved(task, dateKey));
-    return { ...block, index, tasks, pending, start: starts[block.id], skipped: routineSkipped(block.id, dateKey) };
-  });
-  const active = blocks.find(block => block.index <= current && !block.skipped && block.pending.length) ?? blocks[current];
-  return { dateKey, current, blocks, active };
+  const tasks = plannerTasksFor(dateKey);
+  const blocks = routineBlocks.map(block => ({
+    ...block, tasks: tasks.filter(task => routineTaskBlock(task) === block.id), start: starts[block.id],
+    skipped: routineSkipped(block.id,dateKey),
+  }));
+  return { dateKey, current, blocks };
 }
 
-function routineIsClosed(task, date) {
+function routineIsClosed(task,date) {
   const key = routineDate(date);
-  return routineResolved(task, key) || routineSkipped(routineTaskBlock(task), key);
+  return routineResolved(task,key) || routineSkipped(routineTaskBlock(task),key);
 }
 
 let routineSelection, routineDialog;
@@ -96,43 +95,24 @@ let routineSelection, routineDialog;
 function routineCard() {
   const plan = routineSnapshot();
   const viewed = routineSelection?.date === plan.dateKey
-    ? plan.blocks.find(block => block.id === routineSelection.block && block.index <= plan.current)
+    ? plan.blocks.find(block => block.id === routineSelection.block)
     : null;
-  const block = viewed ?? plan.active;
-  const list = [...block.tasks].sort((a,b) =>
-    Number(routineResolved(a)) - Number(routineResolved(b)) ||
-    (state.energy <= 1 ? Number(b.essential) - Number(a.essential) : 0) ||
-    (plannerTiming(a) || '99:99').localeCompare(plannerTiming(b) || '99:99'));
-  const complete = block.tasks.filter(finished).length;
+  const block = viewed ?? plan.blocks[plan.current];
   const buttons = plan.blocks.map(item => `<button type="button" class="choice ${item.id === block.id ? 'picked' : ''}"
-      data-routine-block="${item.id}" aria-pressed="${item.id === block.id}" ${item.index > plan.current ? 'disabled' : ''}>
-      <strong>${item.label}</strong><small>${safe(item.start)}${item.skipped ? ' · пропущен' : ''}</small>
+      data-routine-block="${item.id}" aria-pressed="${item.id === block.id}">
+      <strong>${item.label}</strong><small>${safe(item.start)}</small>
     </button>`).join('');
-  const transition = block.id === plan.active.id && block.index < plan.current && block.pending.length && !block.skipped;
   return `<section class="card routine-card">
-    <div class="routine-heading"><h2>Распорядок дня</h2><button class="secondary" data-routine-settings>Расписание</button></div>
-    <div class="routine-blocks" role="group" aria-label="Блоки дня">${buttons}</div>
-    <div class="routine-heading"><h3>${block.label}</h3><small>Выполнено ${complete} из ${block.tasks.length}</small></div>
-    ${list.length ? `<ul class="routine-list">${list.map(routineTaskRow).join('')}</ul>` : '<p class="note">В этом блоке пока нет дел.</p>'}
-    ${block.skipped ? `<button class="secondary" data-routine-restore="${block.id}">Вернуть блок в план</button>` : ''}
-    ${transition ? `<button class="secondary galaxy-wide" data-routine-block="${plan.blocks[plan.current].id}">Перейти к текущему блоку</button>` : ''}
+    <div class="routine-heading"><h2>Мой день</h2>
+      <button class="subtle" data-tab="tasks" data-planner-today>Весь план</button></div>
+    <div class="routine-blocks" role="group" aria-label="Время дня">${buttons}</div>
+    ${block.tasks.length ? `<ul class="planner-task-list" aria-label="Дела · ${block.label}">
+      ${block.tasks.map(task => plannerTaskRow(task,plan.dateKey)).join('')}</ul>`
+      : '<p class="note routine-empty">На это время ничего не запланировано.</p>'}
+    ${block.skipped ? `<button class="secondary galaxy-wide" data-routine-restore="${block.id}">Вернуть блок в план</button>` : ''}
     <div class="routine-footer"><button class="subtle" data-routine-stats>Статистика</button>
-    <button class="subtle" data-energy="0">Мне сейчас тяжело</button></div>
+    <button class="subtle" data-planner-add>Добавить дело</button></div>
   </section>`;
-}
-
-function routineTaskRow(task) {
-  const taskId = safe(task.id);
-  const title = safe(task.title);
-  const pending = !routineResolved(task);
-  const status = finished(task) ? 'Выполнено' : routineRefused(task) ? 'Отказ' : safe(plannerTaskRange(task));
-  return `<li class="routine-task">
-    <div class="routine-task-line"><span>${title}</span>${status ? `<small>${status}</small>` : ''}</div>
-    ${pending ? `<div class="routine-task-actions">
-      <button class="secondary" data-toggle="${taskId}" aria-label="Начать: ${title}">Начать</button>
-      <button class="subtle routine-refuse" data-routine-refuse="${taskId}" aria-label="Не хочу выполнять: ${title}">Не хочу выполнять</button>
-    </div>` : routineRefused(task) ? `<button class="subtle" data-routine-undo="${taskId}">Вернуть в список</button>` : ''}
-  </li>`;
 }
 
 function routineSettings() {
@@ -180,7 +160,7 @@ function routineStats() {
   return `<h2 id="routine-dialog-title">Статистика за 7 дней</h2>
     ${entries.map(entry => `<section class="routine-stat-day">
       <h3><time datetime="${entry.key}">${entry.date.toLocaleDateString('ru',{day:'numeric',month:'long'})}</time></h3>
-      <p>Выполнено: ${entry.done} · Отказы: ${entry.refusals.length}</p>
+      <p>Выполнено: ${entry.done} · Пропущено: ${entry.refusals.length}</p>
       ${entry.refusals.length ? `<ul>${entry.refusals.map(row => `<li>${safe(row.title)}</li>`).join('')}</ul>` : ''}
       ${entry.skipped.length ? `<p class="note">Пропущенные блоки: ${entry.skipped.map(block => block.label).join(', ')}</p>` : ''}
     </section>`).join('')}`;
@@ -197,12 +177,6 @@ const routineRefusalSteps = [
 function routineDialogContent() {
   if (routineDialog.kind === 'settings') return routineSettings();
   if (routineDialog.kind === 'stats') return routineStats();
-  if (routineDialog.kind === 'transition') {
-    return `<h2 id="routine-dialog-title">Перейти к другому блоку?</h2>
-      <p>В предыдущих блоках остались дела. Они будут отмечены как пропущенные блоки, и к ним можно вернуться сегодня.</p>
-      <div class="routine-dialog-actions"><button class="secondary" data-routine-close>Остаться</button>
-      <button class="primary" data-routine-confirm>Перейти</button></div>`;
-  }
   const task = state.tasks.find(item => item.id === routineDialog.taskId);
   const [title, message, action] = routineRefusalSteps[routineDialog.step];
   return `<small>Проверка ${routineDialog.step + 1} из ${routineRefusalSteps.length}</small>
@@ -236,44 +210,26 @@ function routineCloseDialog() {
 
 function routineSelectBlock(button) {
   const plan = routineSnapshot();
-  const target = plan.blocks.find(block => block.id === button.dataset.routineBlock);
-  if (!target || target.index > plan.current) return;
-  const skipped = plan.blocks.filter(block => block.index < target.index && !block.skipped && block.pending.length);
-  if (skipped.length) {
-    routineShowDialog({ kind: 'transition', block: target.id, date: plan.dateKey, origin: button });
-    return;
-  }
-  routineSelection = target.id === plan.active.id ? null : { block: target.id, date: plan.dateKey };
-  render();
+  routineSelection = { block: button.dataset.routineBlock, date: plan.dateKey };
+  const block = button.dataset.routineBlock;
+  $('.routine-card').outerHTML = routineCard();
+  document.querySelector(`[data-routine-block="${block}"]`)?.focus({preventScroll:true});
 }
 
 function routineConfirm() {
   const dialog = routineDialog;
-  if (dialog.kind === 'transition') {
-    const plan = routineSnapshot();
-    const target = plan.blocks.find(block => block.id === dialog.block);
-    routineCloseDialog();
-    if (dialog.date !== plan.dateKey || !target || target.index > plan.current) return;
-    state.routineSkips ??= {};
-    const skipped = state.routineSkips[plan.dateKey] ??= {};
-    for (const block of plan.blocks) {
-      if (block.index < target.index && block.pending.length) skipped[block.id] = true;
-    }
-    routineSelection = target.id === routineSnapshot().active.id ? null : { block: target.id, date: plan.dateKey };
-  } else {
-    if (dialog.step < routineRefusalSteps.length - 1) {
-      routineShowDialog({ ...dialog, step: dialog.step + 1 });
-      return;
-    }
-    const task = state.tasks.find(item => item.id === dialog.taskId && item.enabled);
-    routineCloseDialog();
-    if (!task || dialog.date !== day() || routineResolved(task)) return;
-    state.routineRefusals ??= {};
-    state.routineRefusals[routineTaskKey(task)] = { title: task.title };
-    if (guidedId === task.id) {
-      guidedId = '';
-      guideSettings = false;
-    }
+  if (dialog.step < routineRefusalSteps.length - 1) {
+    routineShowDialog({ ...dialog, step: dialog.step + 1 });
+    return;
+  }
+  const task = state.tasks.find(item => item.id === dialog.taskId && item.enabled);
+  routineCloseDialog();
+  if (!task || dialog.date !== day() || routineResolved(task)) return;
+  state.routineRefusals ??= {};
+  state.routineRefusals[routineTaskKey(task)] = { title: task.title };
+  if (guidedId === task.id) {
+    guidedId = '';
+    guideSettings = false;
   }
   save();
   schedule();
@@ -350,7 +306,7 @@ function installRoutines() {
   let snapshot;
   function refresh() {
     const card = $('.routine-card');
-    if (!card || routineDialog || guidedId || modal) return;
+    if (!card || routineDialog || plannerDialog || guidedId || modal) return;
     const current = routineSnapshot();
     const key = current.dateKey+':'+current.current;
     if (key !== snapshot) {
