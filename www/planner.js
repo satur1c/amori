@@ -8,7 +8,7 @@ const plannerTemplates = plannerCategories.flatMap(category =>
 const plannerActivityItems = plannerActivities.map(([title,category,minutes,kits,materials,steps],index) =>
   ({ id: index + 1, title, category, minutes, kits, materials, steps: steps.split('|') }));
 const plannerFormatDate = new Intl.DateTimeFormat('ru',{ weekday:'long',day:'numeric',month:'long' });
-let plannerDate, plannerMode = 'blocks', plannerDialog;
+let plannerDate, plannerMode = 'blocks', plannerDialog, plannerSetupEditing = false, plannerAgendaBlock;
 
 function plannerUnlocked() {
   return state.redesignOnboarded && state.plannerReady === true;
@@ -20,6 +20,7 @@ function plannerDateValid(date) {
 }
 
 function plannerSavedDays(task) {
+  if (task.plan?.repeat === 'daily') return plannerWeek.map(([value]) => value);
   if (Array.isArray(task.plan?.days)) return task.plan.days;
   if (Array.isArray(task.guide?.days)) return task.guide.days;
   return [];
@@ -38,9 +39,9 @@ function plannerTiming(task) {
 
 function plannerInitialTime(task, block) {
   const starts = routineStarts();
-  if (task?.title === 'Позавтракать' && starts.morning <= '08:00') return '08:00';
-  if (task?.title === 'Пообедать' && starts.day <= '13:00') return '13:00';
-  if (task?.title === 'Поужинать' && starts.evening <= '19:00') return '19:00';
+  if (task?.title === 'Позавтракать' && block === 'morning' && starts.morning <= '08:00') return '08:00';
+  if (task?.title === 'Пообедать' && block === 'lunch') return starts.lunch;
+  if (task?.title === 'Поужинать' && block === 'evening' && starts.evening <= '19:00') return '19:00';
   return starts[block];
 }
 
@@ -105,16 +106,22 @@ function plannerTaskDetails(task,key) {
   const block = routineTaskBlock(task);
   const blockSkipped = routineSkipped(block,key);
   const available = isToday && task.enabled && !completed && !skipped && !blockSkipped;
-  const guideRequired = ['qr','math'].includes(task.guide?.mode);
+  const qrRequired = task.guide?.mode === 'qr';
+  const guideRequired = qrRequired || task.guide?.mode === 'math';
   return plannerTitle(safe(task.title))+`
     <p class="note">${safe(plannerTaskRange(task))} · ${plannerTimerMinutes(task)} мин</p>
+    ${task.note ? `<p class="planner-task-note">${safe(task.note)}</p>` : ''}
     ${available ? `<div class="planner-timer" role="group" aria-label="Таймер дела">
       <div class="planner-timer-clock" data-planner-clock>${plannerTimerLabel(task)}</div>
       <button class="secondary" data-planner-timer>${plannerTimerAction(task)}</button>
     </div>
-    ${guideRequired ? '' : '<button class="primary galaxy-wide" data-planner-complete>Отметить готовым</button>'}` : ''}
+    ${qrRequired ? `<p class="note">После таймера отсканируй QR-код этого дела.</p>
+      <div id="qr-scan-area" ${plannerTimerState(task).remaining ? 'hidden' : ''}>
+        <p data-qr-status class="note" role="status"></p>
+        <button class="primary galaxy-wide" data-planner-scan>Открыть камеру</button>
+      </div>` : guideRequired ? '' : '<button class="primary galaxy-wide" data-planner-complete>Отметить готовым</button>'}` : ''}
     <div class="planner-task-actions">
-      ${available ? `<button class="${guideRequired ? 'primary' : 'subtle'}" data-toggle="${safe(task.id)}">Пошагово</button>
+      ${available ? `${qrRequired ? '' : `<button class="${guideRequired ? 'primary' : 'subtle'}" data-toggle="${safe(task.id)}">Пошагово</button>`}
         <button class="subtle" data-planner-skip>Пропустить сегодня</button>` : ''}
       ${isToday && completed ? `<button class="subtle" data-toggle="${safe(task.id)}">Снять отметку</button>` : ''}
       ${isToday && skipped ? `<button class="secondary" data-routine-undo="${safe(task.id)}">Вернуть в план</button>` : ''}
@@ -156,6 +163,8 @@ function plannerRefreshTimer() {
   if (clock.textContent !== label) clock.textContent = label;
   const caption = plannerTimerAction(task);
   if (action.textContent !== caption) action.textContent = caption;
+  const scanArea = $('#qr-scan-area');
+  if (scanArea) scanArea.hidden = plannerTimerState(task).remaining > 0;
 }
 
 function plannerUpdateToday(action) {
@@ -165,6 +174,8 @@ function plannerUpdateToday(action) {
   const session = state.guided?.[taskKey];
   const previousTimer = session?.planTimer;
   if (action === 'timer') {
+    stopQr();
+    $('#qr-scan-area video')?.remove();
     const { remaining,running } = plannerTimerState(task);
     const currentSession = guideSession(task);
     currentSession.planTimer = running
@@ -177,8 +188,10 @@ function plannerUpdateToday(action) {
     plannerRefreshTimer();
     return;
   }
-  if (action === 'complete') {
-    if (['qr','math'].includes(task.guide?.mode)) return;
+  const complete = action === 'complete' || action === 'qr';
+  if (complete) {
+    if (action === 'qr' ? task.guide?.mode !== 'qr' || plannerTimerState(task).remaining > 0
+      : ['qr','math'].includes(task.guide?.mode)) return;
     state.completed[taskKey] = true;
   } else {
     state.routineRefusals ??= {};
@@ -186,7 +199,7 @@ function plannerUpdateToday(action) {
   }
   if (session) delete session.planTimer;
   if (!save()) {
-    if (action === 'complete') delete state.completed[taskKey];
+    if (complete) delete state.completed[taskKey];
     else delete state.routineRefusals[taskKey];
     if (previousTimer) session.planTimer = previousTimer;
     return;
@@ -202,17 +215,26 @@ function plannerAgenda() {
   const tasks = plannerTasksFor(key);
   const snapshot = routineSnapshot();
   const currentBlock = snapshot.blocks[snapshot.current].id;
-  const grouped = routineBlocks.map(block => [block,tasks.filter(task => routineTaskBlock(task) === block.id)])
-    .filter(([,items]) => items.length);
-  const openBlock = grouped.some(([block]) => block.id === currentBlock) ? currentBlock : grouped[0]?.[0].id;
+  const grouped = routineDayBlocks().map(block => [block,tasks.filter(task => routineTaskBlock(task) === block.id)]);
+  const openBlock = grouped.some(([block]) => block.id === plannerAgendaBlock) ? plannerAgendaBlock : currentBlock;
   const list = items => `<ul class="planner-task-list">${items.map(task => plannerTaskRow(task,key)).join('')}</ul>`;
   const sections = plannerMode === 'time' ? list(tasks) : grouped.map(([block,items]) =>
-    `<details class="planner-day-group" ${block.id === openBlock ? 'open' : ''}>
-      <summary>${block.label}<small>${items.length}</small></summary>${list(items)}</details>`).join('');
+    `<section class="planner-day-section">
+      <details class="planner-day-group" data-agenda-block="${safe(block.id)}" ${block.id === openBlock ? 'open' : ''}>
+        <summary>${safe(block.label)} <small>${block.time}${block.end ? '–'+safe(block.end) : ''} · ${items.length}</small></summary>
+        ${items.length ? list(items) : '<p class="note">Здесь пока нет дел.</p>'}
+      </details>
+      ${plannerBlockAdd(block.id,block.label)}
+    </section>`).join('');
   return `<section class="card planner-agenda">
     <div class="planner-heading"><div><p class="note planner-date-label">${safe(plannerFormatDate.format(date))}</p>
       <h2>План на день</h2></div>
       <button class="primary planner-add" data-planner-add aria-label="Добавить дело">${icon('plus')}</button>
+    </div>
+    <div class="planner-setup-actions">
+      <button class="secondary" data-routine-settings data-blocks-only>Настроить блоки</button>
+      <button class="secondary" data-planner-permanent>Постоянные дела</button>
+      <button class="secondary" data-tab="settings" data-qr-open>QR-коды</button>
     </div>
     <details class="planner-day-options" ${key !== day() ? 'open' : ''}>
       <summary>Дата и вид плана</summary>
@@ -224,48 +246,81 @@ function plannerAgenda() {
         <button class="choice ${plannerMode === 'time' ? 'picked' : ''}" data-planner-mode="time" aria-pressed="${plannerMode === 'time'}">По времени</button>
       </div>
     </details>
-    ${tasks.length ? sections : '<p class="note">На этот день пока ничего не запланировано.</p>'}
+    ${plannerMode === 'blocks' || tasks.length ? sections : '<p class="note">На этот день пока ничего не запланировано.</p>'}
   </section>`;
 }
 
 const plannerStarterTasks = [
-  ['Выпить воды','morning',2],['Почистить зубы','morning',2],['Позавтракать','morning',15],
-  ['Прогуляться','day',10],['Убрать 5 минут','day',5],['Послушать музыку','evening',5],
+  ['Выпить воды','morning',2],['Почистить зубы','morning',2],['Позавтракать','morning',20],
+  ['Прогуляться','day',15],['Поработать в фокусе','day',25],['Сделать перерыв от экрана','day',10],
+  ['Пообедать','lunch',30],['Помыть посуду','lunch',10],
+  ['Поужинать','evening',30],['Послушать музыку','evening',10],['Подготовиться ко сну','evening',15],
 ];
 
+const plannerLifeFields = [
+  ['mealBreakfast','Что любишь на завтрак'],['mealLunch','Что любишь на обед'],['mealDinner','Что любишь на ужин'],
+  ['favorites','Любимые занятия'],['wishes','Чего хочется больше в жизни'],['duties','Какие дела важно помнить'],
+];
+
+function plannerMealKey(title) {
+  return {Позавтракать:'mealBreakfast',Пообедать:'mealLunch',Поужинать:'mealDinner'}[title];
+}
+
+function plannerIdeas() {
+  const personal = [['favorites','evening'],['wishes','evening'],['duties','day']].flatMap(([key,block]) =>
+    String(state.profile[key] || '').split(/[,;\n]/).map(title => title.trim().slice(0,100)).filter(Boolean)
+      .map(title => [title,block,15]));
+  return [...new Map([...personal,...plannerStarterTasks].map(item => [item[0].toLocaleLowerCase('ru'),item])).values()];
+}
+
+function plannerBlockAdd(key,label) {
+  return `<button class="secondary planner-block-add" data-planner-add data-planner-block="${safe(key)}"
+    aria-label="Добавить дело в блок «${safe(label)}»">${icon('plus')}</button>`;
+}
+
 function plannerSetupPage() {
-  const planned = state.tasks.filter(task => task.plan);
+  const ideas = plannerIdeas();
   const version = window.amoriBuild ? `<small class="note">Версия ${safe(window.amoriBuild)}</small>` : '';
-  const ideas = plannerStarterTasks.filter(([title]) => !planned.some(task => task.title === title));
   return `<div class="app planner-setup"><div class="brand">AMORI</div>
     <section class="card planner-setup-hero">
-      <h1>День в твоём ритме</h1>
-      <p>Выбери дела, которые хочешь добавить. Для каждого можно задать время, дни, таймер и напоминание.</p>
+      <h1>Твой день целиком</h1>
+      <p>Собери утро, день, обед и вечер. Выбирай только то, что подходит тебе.</p>
+      <div class="planner-setup-actions"><button class="secondary" data-routine-settings data-blocks-only>Время и блоки</button>
+      <button class="secondary" data-planner-library>Библиотека дел</button></div>
     </section>
-    <section class="card planner-setup-choices">
-      ${ideas.length ? `<h2>С чего начать</h2><div class="planner-suggestions">${ideas.map(([title,block,minutes]) =>
-        `<button class="choice" data-planner-starter="${plannerStarterTasks.findIndex(item => item[0] === title)}">
-          <strong>${safe(title)}</strong><small>${routineBlocks.find(item => item.id === block).label} · ${minutes} мин</small>
-        </button>`).join('')}</div>` : ''}
-      <div class="planner-setup-actions">
-        <button class="secondary" data-planner-library>Все идеи</button>
-        <button class="secondary" data-planner-create>Своё дело</button>
-      </div>
-    </section>
-    ${planned.length ? `<section class="card"><h2>Твой план</h2><ul class="planner-task-list">${planned.map(task =>
-      `<li><button class="planner-task-row" data-planner-edit="${safe(task.id)}">
+    <details class="card planner-life"><summary>Питание, любимые занятия и планы</summary>
+      <div class="planner-fields">${plannerLifeFields.map(([key,label]) =>
+        `<label class="planner-field">${label}<textarea data-planner-life="${key}" maxlength="300" rows="2"
+          placeholder="${key === 'duties' ? 'Например, полить цветы, покормить кота' : ''}">${safe(state.profile[key] ?? (key === 'favorites' ? state.profile.dreams : ''))}</textarea></label>`).join('')}</div>
+      <button class="secondary galaxy-wide" data-planner-life-ideas>Добавить мои идеи к выбору дел</button>
+    </details>
+    <div id="planner-setup-blocks">${plannerSetupBlocks(ideas)}</div>
+    <form id="planner-entry-form">
+      <button class="primary galaxy-wide" type="submit">${plannerSetupEditing ? 'Вернуться в AMORI' : 'Открыть AMORI'}</button>
+    </form>
+    ${version}
+  </div>`;
+}
+
+function plannerSetupBlocks(ideas = plannerIdeas()) {
+  const planned = state.tasks.filter(task => task.plan);
+  return routineDayBlocks().map(block => {
+    const suggestions = ideas.map(([title,key,minutes]) => ({title,key,minutes}))
+      .filter(item => item.key === block.id && !planned.some(task => task.title.toLocaleLowerCase('ru') === item.title.toLocaleLowerCase('ru')));
+    const tasks = planned.filter(task => routineTaskBlock(task) === block.id);
+    return `<section class="card planner-setup-choices">
+      <div class="planner-heading"><div><h2>${safe(block.label)}</h2><small>${block.time}${block.end ? '–'+safe(block.end) : ''}</small></div>
+        ${plannerBlockAdd(block.id,block.label)}</div>
+      ${tasks.length ? `<ul class="planner-task-list">${tasks.map(task => `<li><button class="planner-task-row" data-planner-edit="${safe(task.id)}">
         <span class="planner-row-time">${safe(plannerTiming(task)) || '·'}</span>
         <span class="planner-row-copy"><strong>${safe(task.title)}</strong><small>${safe(plannerRepeatLabel(task))} ·
-          ${plannerTimerMinutes(task)} мин${task.guide?.enabled ? ' · с напоминанием' : ''}${task.enabled ? '' : ' · выключено'}</small></span>
+          ${plannerTimerMinutes(task)} мин${task.enabled ? '' : ' · выключено'}</small></span>
         <span class="planner-row-icon" aria-hidden="true">›</span>
-      </button></li>`).join('')}</ul></section>` : ''}
-    <form id="planner-entry-form">
-      <button class="${planned.some(task => task.enabled) ? 'primary' : 'secondary'} galaxy-wide" type="submit">
-        ${planned.some(task => task.enabled) ? 'Открыть AMORI' : 'Начать с пустого плана'}
-      </button>
-    </form>
-    <div class="planner-task-actions"><button class="subtle" type="button" data-routine-settings data-blocks-only>Настроить начало блоков</button>${version}</div>
-  </div>`;
+      </button></li>`).join('')}</ul>` : ''}
+      ${suggestions.length ? `<div class="planner-suggestions">${suggestions.map(({title,minutes}) =>
+        `<button class="choice" data-planner-starter="${safe(title)}" data-starter-block="${safe(block.id)}" data-starter-minutes="${minutes}"><strong>${safe(title)}</strong><small>${minutes} мин</small></button>`).join('')}</div>` : ''}
+    </section>`;
+  }).join('');
 }
 
 function plannerBindEntry() {
@@ -278,6 +333,7 @@ function plannerBindEntry() {
       return;
     }
     plannerClose();
+    plannerSetupEditing = false;
     tab = 'today';
     render();
     scrollTo(0,0);
@@ -303,6 +359,7 @@ function plannerInline(markup) {
 }
 
 function plannerShow(kind,options = {}) {
+  stopQr();
   plannerDialog = { kind, ...options };
   const markup = `<button class="subtle planner-dialog-close" data-planner-close aria-label="Закрыть">✕</button>${plannerDialogBody()}`;
   if ($('.planner-setup') || typeof window.HTMLDialogElement?.prototype.showModal !== 'function') {
@@ -318,6 +375,7 @@ function plannerShow(kind,options = {}) {
     dialog.setAttribute('aria-labelledby','planner-dialog-title');
     dialog.addEventListener('close',() => {
       if ($('#task-planner-dialog') !== dialog || dialog.open) return;
+      stopQr();
       if (plannerDialog?.origin?.isConnected) plannerDialog.origin.focus();
       plannerDialog = null;
       dialog.remove();
@@ -348,11 +406,16 @@ function plannerDialogBody() {
       <button class="choice" data-planner-manage>Мои дела и расписание</button>
       <button class="choice" data-planner-block-settings>Начало блоков</button>
     </div>`;
-    case 'manage': return plannerTitle('Мои дела и расписание')+`<div class="planner-manage">
+    case 'permanent':
+    case 'manage': {
+      const recurring = plannerDialog.kind === 'permanent';
+      const tasks = recurring ? state.tasks.filter(task => task.plan ? task.plan.repeat !== 'once' : task.frequency !== 'once') : state.tasks;
+      return plannerTitle(recurring ? 'Постоянные дела' : 'Мои дела и расписание')+`<div class="planner-manage">
       <button class="secondary" data-planner-create>Создать своё</button>
-      ${state.tasks.length ? state.tasks.map(task => `<button class="choice" data-planner-edit="${safe(task.id)}"><span>${safe(task.title)}</span>
+      ${tasks.length ? tasks.map(task => `<button class="choice" data-planner-edit="${safe(task.id)}"><span>${safe(task.title)}</span>
         <small>${task.enabled ? safe(plannerRepeatLabel(task)) : 'Отключено'}</small></button>`).join('') : '<p class="note">Список пока пуст.</p>'}
     </div>`;
+    }
     case 'library': return plannerTitle('Библиотека дел')+`
       <label class="planner-field">Поиск<input type="search" data-planner-search placeholder="Например, стирка или учёба"></label>
       <div id="planner-library-results">${plannerLibrary()}</div>`;
@@ -364,6 +427,7 @@ function plannerDialogBody() {
 
 function plannerRepeatLabel(task) {
   if (!task.plan) return 'Настроить';
+  if (task.plan.repeat === 'daily' || (task.plan.repeat === 'weekly' && new Set(plannerSavedDays(task)).size === 7)) return 'Каждый день';
   if (task.plan.repeat === 'once') return task.plan.date || 'Уточнить дату';
   const days = plannerSavedDays(task);
   return plannerWeek.filter(([dayIndex]) => days.includes(dayIndex)).map(([,label]) => label).join(', ') || 'Уточнить дни';
@@ -386,7 +450,7 @@ function plannerTemplateTask(template) {
 }
 
 function plannerEditor(task) {
-  const setup = !plannerUnlocked();
+  const setup = !!$('.planner-setup');
   const category = task.category || 'Дом';
   const categoriesForEditor = [...new Set([category,...plannerCategories])];
   const block = routineTaskBlock(task);
@@ -394,16 +458,17 @@ function plannerEditor(task) {
   const savedDays = plannerSavedDays(task);
   const selected = Array.isArray(task.plan?.days) || savedDays.length
     ? savedDays : ['weekly','monthly'].includes(task.frequency) || category === 'Стирка' ? [6] : [0,1,2,3,4,5,6];
-  const repeat = task.plan?.repeat ?? (task.frequency === 'once' ? 'once' : 'weekly');
+  const repeat = task.plan?.repeat ?? (task.frequency === 'once' ? 'once' : selected.length === 7 ? 'daily' : 'weekly');
   return plannerTitle(task.plan ? 'Изменить дело' : 'Новое дело')+`<form id="planner-task-form">
     <label class="planner-field">Название<input name="title" value="${safe(task.title || '')}" required maxlength="100"></label>
-    <div class="planner-fields"><label class="planner-field">Начало<input required type="time" name="time" value="${safe(plannerTiming(task) || plannerInitialTime(task,block))}"></label>
+    <div class="planner-fields"><label class="planner-field">Начало<input required type="time" name="time" ${!task.id && !task.routineBlock ? 'data-planner-auto-block' : ''} value="${safe(plannerTiming(task) || plannerInitialTime(task,block))}"></label>
       <label class="planner-field">Таймер (мин)<input required type="number" name="minutes" min="1" max="720" value="${safe(task.plan?.minutes ?? task.suggestedMinutes ?? 15)}"></label></div>
     <div class="planner-fields"><label class="planner-field">Повтор<select name="repeat" data-planner-repeat>
+      <option value="daily" ${repeat === 'daily' ? 'selected' : ''}>Каждый день</option>
       <option value="weekly" ${repeat === 'weekly' ? 'selected' : ''}>По дням недели</option>
       <option value="once" ${repeat === 'once' ? 'selected' : ''}>Один раз</option></select></label>
       <label class="planner-field">Дата начала<input required type="date" name="date" value="${safe(date)}"></label></div>
-    <fieldset id="planner-weekdays" class="planner-weekday-field" ${repeat === 'once' ? 'hidden disabled' : ''}><legend>Дни недели</legend>
+    <fieldset id="planner-weekdays" class="planner-weekday-field" ${repeat !== 'weekly' ? 'hidden disabled' : ''}><legend>Дни недели</legend>
       <div class="planner-weekdays">${plannerWeek.map(([value,short,full]) =>
         `<label class="choice"><input type="checkbox" name="weekday" value="${value}" aria-label="${full}" ${selected.includes(value) ? 'checked' : ''}><span>${short}</span></label>`).join('')}</div>
       <div class="planner-task-actions">
@@ -412,11 +477,14 @@ function plannerEditor(task) {
         <button type="button" class="subtle" data-planner-days="1,2,3,4,5,6,0">Все дни</button></div>
     </fieldset>
     <label class="checkrow planner-option"><input name="remind" type="checkbox" ${task.guide?.enabled ? 'checked' : ''}> Напомнить в это время</label>
-    <details class="planner-editor-options"><summary>Категория, блок и другие настройки</summary>
     <div class="planner-fields"><label class="planner-field">Категория<select name="category">${categoriesForEditor.map(value =>
       `<option value="${safe(value)}" ${value === category ? 'selected' : ''}>${safe(value)}</option>`).join('')}</select></label>
-      <label class="planner-field">Блок<select name="block">${routineBlocks.map(value =>
-      `<option value="${value.id}" ${value.id === block ? 'selected' : ''}>${value.label}</option>`).join('')}</select></label></div>
+      <label class="planner-field">Блок<select name="block">${routineDayBlocks().map(value =>
+      `<option value="${value.id}" ${value.id === block ? 'selected' : ''}>${safe(value.label)}</option>`).join('')}</select></label></div>
+    <label class="planner-field">${plannerMealKey(task.title) ? 'Что на столе' : 'Заметка о деле'}
+      <textarea name="note" rows="2" maxlength="500">${safe(task.note ?? state.profile[plannerMealKey(task.title)] ?? '')}</textarea></label>
+    <label class="checkrow planner-option"><input name="qr" type="checkbox" ${task.guide?.mode === 'qr' ? 'checked' : ''}> Подтверждать QR-кодом после таймера</label>
+    <details class="planner-editor-options"><summary>Другие настройки</summary>
     <label class="checkrow planner-option"><input name="enabled" type="checkbox" ${(setup && !task.plan) || task.enabled !== false ? 'checked' : ''}> Дело включено</label>
     <label class="checkrow planner-option"><input name="essential" type="checkbox" ${task.essential ? 'checked' : ''}> Важное дело</label>
     </details>
@@ -472,7 +540,7 @@ function plannerRoll(form) {
     <small>${safe(item.category)} · ${item.minutes} мин</small><h3>${safe(item.title)}</h3>
     <p><strong>Что понадобится</strong><br>${safe(item.materials)}</p>
     <ol>${item.steps.map(step => '<li>'+safe(step)+'</li>').join('')}</ol>
-    <label class="planner-field">Начало<input type="time" name="time" required value="${safe(time || plannerDialog.task?.guide?.time || routineStarts().day)}"></label>
+    <label class="planner-field">Начало<input type="time" name="time" required value="${safe(time || plannerDialog.task?.guide?.time || routineStarts()[plannerDialog.block || 'day'])}"></label>
     <label class="checkrow planner-option"><input name="remind" type="checkbox" ${remind ? 'checked' : ''}> Напомнить в это время</label>
     <div class="planner-task-actions"><button class="secondary" type="button" data-planner-roll>Другой вариант</button>
       <button class="primary" type="button" data-planner-accept>${plannerDialog.task ? 'Заменить в плане' : 'Добавить на этот день'}</button></div>
@@ -482,7 +550,7 @@ function plannerRoll(form) {
 function plannerSaveTask(form) {
   const data = new FormData(form);
   const repeat = data.get('repeat');
-  const days = data.getAll('weekday').map(Number);
+  const days = repeat === 'daily' ? plannerWeek.map(([value]) => value) : data.getAll('weekday').map(Number);
   const error = form.querySelector('.planner-error');
   const date = data.get('date'), time = data.get('time'), title = String(data.get('title')).trim();
   if (!title || !plannerDateValid(date) || !routineTime(time) || (repeat === 'weekly' && !days.length)) {
@@ -494,7 +562,8 @@ function plannerSaveTask(form) {
     ...original, id:original.id || id(), title, category:data.get('category'), routineBlock:data.get('block'),
     frequency:repeat, enabled:data.has('enabled'), essential:data.has('essential'),
     plan:{ date, repeat, days, minutes:Number(data.get('minutes')) },
-    guide:{ ...guideConfig({...original,title}), time, days, enabled:data.has('remind'), count:original.guide?.count ?? 0 },
+    note:String(data.get('note')).trim(),
+    guide:{ ...guideConfig({...original,title}), mode:data.has('qr') ? 'qr' : original.guide?.mode === 'qr' ? 'steps' : guideConfig(original).mode, time, days, enabled:data.has('remind'), count:original.guide?.count ?? 0 },
   };
   plannerCommitTask(task);
 }
@@ -507,8 +576,11 @@ function plannerCommitTask(task) {
     state.tasks = previous;
     return;
   }
+  const focusedBlock = task.routineBlock;
+  const setup = !!$('.planner-setup');
   plannerClose();
   render();
+  if (setup) document.querySelector(`.planner-setup [data-planner-block="${CSS.escape(focusedBlock)}"]`)?.focus({preventScroll:true});
   if (plannerUnlocked()) schedule({requestPermission:task.enabled && task.guide.enabled});
 }
 
@@ -521,8 +593,7 @@ function plannerAcceptActivity() {
   if (!plannerDateValid(date) || date < day() || !routineTime(time)) return;
   const old = plannerDialog.task;
   if (old && routineResolved(old,date)) return notice('Это занятие уже отмечено.');
-  const starts = routineStarts();
-  const block = routineBlocks.reduce((current,next) => time >= starts[next.id] ? next.id : current,'morning');
+  const block = plannerDialog.block || routineBlockAt(time);
   const task = {
     id:old?.id || id(), activityId:item.id, activity:{materials:item.materials,steps:item.steps}, title:item.title, category:'Отдых и творчество', frequency:'once', enabled:true,
     routineBlock:block, plan:{date,repeat:'once',days:[],minutes:item.minutes},
@@ -535,6 +606,7 @@ function plannerAcceptActivity() {
 }
 
 function plannerClose() {
+  stopQr();
   const dialog = $('#task-planner-dialog');
   const origin = plannerDialog?.origin;
   plannerDialog = null;
@@ -547,11 +619,24 @@ function plannerControl(event) {
   const button = event.target.closest('button');
   if (!button) return;
   const data = button.dataset;
-  if (data.plannerAdd !== undefined) plannerShow('add',{origin:button});
+  const block = data.plannerBlock || plannerDialog?.block;
+  if (data.plannerSetup !== undefined) {
+    plannerClose();
+    plannerSetupEditing = true;
+    render();
+    scrollTo(0,0);
+  } else if (data.plannerLifeIdeas !== undefined) {
+    $('#planner-setup-blocks').innerHTML = plannerSetupBlocks();
+    $('#planner-setup-blocks').scrollIntoView({block:'start'});
+  } else if (data.plannerAdd !== undefined) {
+    if (block) plannerAgendaBlock = block;
+    plannerShow('add',{origin:button,block});
+  } else if (data.plannerPermanent !== undefined) plannerShow('permanent',{origin:button});
   else if (data.plannerManage !== undefined) plannerShow('manage',{origin:plannerDialog?.origin || button});
-  else if (data.plannerLibrary !== undefined) plannerShow('library',{origin:plannerDialog?.origin || button});
+  else if (data.plannerLibrary !== undefined) plannerShow('library',{origin:plannerDialog?.origin || button,block});
   else if (data.plannerStarter !== undefined) {
-    const [title,routineBlock,suggestedMinutes] = plannerStarterTasks[Number(data.plannerStarter)];
+    const {plannerStarter:title,starterBlock:routineBlock} = data;
+    const suggestedMinutes = Number(data.starterMinutes);
     const template = plannerTemplates.find(item => item.title === title);
     const task = plannerTemplateTask({...template,title,routineBlock,suggestedMinutes});
     plannerShow('editor',{task,origin:button});
@@ -560,15 +645,22 @@ function plannerControl(event) {
     if (task) plannerShow('detail',{task,key:data.taskDate,origin:button});
   } else if (data.plannerTimer !== undefined) plannerUpdateToday('timer');
   else if (data.plannerComplete !== undefined) plannerUpdateToday('complete');
+  else if (data.plannerScan !== undefined && plannerDialog?.kind === 'detail') {
+    const {task,key} = plannerDialog;
+    if (key === day() && task.guide?.mode === 'qr' && plannerTimerState(task).remaining === 0) {
+      scanTaskQr(task,$('#qr-scan-area'),() => plannerUpdateToday('qr'));
+    }
+  }
   else if (data.plannerSkip !== undefined) plannerUpdateToday('skip');
   else if (data.routineUndo || data.routineRestore) {
     if (plannerDialog?.kind === 'detail') plannerClose();
   } else if (data.plannerToday !== undefined) {
     plannerDate = day();
     plannerMode = 'blocks';
+    plannerAgendaBlock = null;
   } else if (data.plannerCreate !== undefined || data.modal === 'task') {
     event.stopImmediatePropagation();
-    plannerShow('editor',{task:{},origin:plannerDialog?.origin || button});
+    plannerShow('editor',{task:{routineBlock:block},origin:plannerDialog?.origin || button});
   } else if (data.plannerEdit || data.editTask) {
     const task = state.tasks.find(item => item.id === (data.plannerEdit || data.editTask));
     if (task) {
@@ -579,7 +671,9 @@ function plannerControl(event) {
     const template = plannerTemplates[Number(data.plannerTemplate)];
     if (!template) return;
     const [,,suggestedMinutes] = plannerStarterTasks.find(([title]) => title === template.title) || [];
-    plannerShow('editor',{task:plannerTemplateTask({...template,suggestedMinutes}),origin:plannerDialog?.origin || button});
+    const task = plannerTemplateTask({...template,suggestedMinutes});
+    if (block && !task.plan) task.routineBlock = block;
+    plannerShow('editor',{task,origin:plannerDialog?.origin || button});
   } else if (data.plannerClose !== undefined) plannerClose();
   else if (data.plannerDelete !== undefined) {
     const task = plannerDialog?.task;
@@ -597,7 +691,7 @@ function plannerControl(event) {
   }
   else if (data.plannerDate) { plannerDate = data.plannerDate; render(); }
   else if (data.plannerBlockSettings !== undefined) { plannerClose(); routineShowDialog({kind:'settings',blocksOnly:true}); }
-  else if (data.plannerRandom !== undefined) plannerShow('random',{origin:plannerDialog?.origin || button});
+  else if (data.plannerRandom !== undefined) plannerShow('random',{origin:plannerDialog?.origin || button,block});
   else if (data.plannerReroll) {
     const task = state.tasks.find(item => item.id === data.plannerReroll);
     if (task?.activityId && task.plan.date >= day() && !routineResolved(task,task.plan.date)) {
@@ -631,13 +725,16 @@ function installPlanner() {
     const input = event.target;
     if (input.matches('[data-planner-jump]') && plannerDateValid(input.value)) {
       plannerDate = input.value; render();
-    } else if (input.name === 'time' && input.form?.id === 'planner-task-form' && routineTime(input.value)) {
-      const starts = routineStarts();
-      input.form.elements.block.value = routineBlocks.reduce((block,next) =>
-        input.value >= starts[next.id] ? next.id : block,'morning');
+    } else if (input.matches('[data-planner-life]')) {
+      state.profile[input.dataset.plannerLife] = input.value.trim();
+      save();
+    } else if (input.matches('[data-planner-auto-block]') && routineTime(input.value)) {
+      input.form.elements.block.value = routineBlockAt(input.value);
+    } else if (input.name === 'block' && input.form?.id === 'planner-task-form') {
+      input.form.elements.time.removeAttribute('data-planner-auto-block');
     } else if (input.matches('[data-planner-repeat]')) {
       const fieldset = $('#planner-weekdays');
-      fieldset.hidden = fieldset.disabled = input.value === 'once';
+      fieldset.hidden = fieldset.disabled = input.value !== 'weekly';
     } else if (input.closest('#planner-random-form') && ['category','kit','noKit'].includes(input.name)) {
       plannerDialog.activity = null;
       $('#planner-random-result').replaceChildren();
