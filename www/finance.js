@@ -14,7 +14,7 @@ const financeReceiptTypes = ['image/jpeg','image/png','image/webp','application/
 const financeFileLimit = 8*1024*1024;
 const financeBackupLimit = 64*1024*1024;
 let financePane = 'overview', financeFilter = 'all', financeMonth = '', financeHorizon = 30;
-let financeDialog, financeDraft, financeDb;
+let financeDialog, financeDraft, financeDb, financeDayFilter;
 
 function financeCurrency(value) {
   const cleaned = String(value ?? '').trim();
@@ -99,9 +99,9 @@ function financeDebtPaid(debt,excluded = '') {
 function financeDebtLeft(debt,excluded = '') {
   return Math.max(0,debt.principal-financeDebtPaid(debt,excluded));
 }
-function financeRows() {
+function financeRows(key) {
   const code = financeLedger().currency;
-  return state.transactions.filter(row => financeTxnCurrency(row) === code && Object.hasOwn(financeKinds,row.kind))
+  return state.transactions.filter(row => (key ? row.date===key : financeTxnCurrency(row)===code) && Object.hasOwn(financeKinds,row.kind))
     .sort((a,b) => String(b.date).localeCompare(String(a.date)) || String(b.created).localeCompare(String(a.created)));
 }
 
@@ -268,7 +268,7 @@ function financeOperationList(rows) {
       <span class="finance-op-label"><strong>${safe(row.title)}</strong><small>${safe(debt?.title || row.category || 'Другое')} ·
         ${financeDateLabel(row.date)}${row.receipt ? ' · чек' : ''}</small></span>
       <span class="finance-op-value"><strong class="${row.kind === 'income' && row.paid ? 'finance-positive' : ''}">
-        ${row.kind === 'income' ? '+' : '−'}${financeMoney(financeAmount(row))}</strong>
+        ${row.kind === 'income' ? '+' : '−'}${financeMoney(financeAmount(row),financeTxnCurrency(row))}</strong>
         <small>${row.paid ? 'Проведено' : row.repeat && row.repeat !== 'none' ? financeRepeatLabels[row.repeat] : 'По плану'}</small></span>
     </button></li>`;
   }).join('')}</ul>`;
@@ -276,10 +276,12 @@ function financeOperationList(rows) {
 
 function financeOperations() {
   const filters = {all:'Все',expense:'Расходы',income:'Доходы',planned:'План',receipt:'С чеком'};
-  const rows = financeRows().filter(row => financeFilter === 'all' || financeFilter === row.kind ||
+  const rows = financeRows(financeDayFilter).filter(row => financeFilter === 'all' || financeFilter === row.kind ||
     (financeFilter === 'planned' && !row.paid) || (financeFilter === 'receipt' && row.receipt));
   return `<section class="card finance-panel"><div class="finance-heading"><h2>Операции</h2>
     <button class="primary" data-finance-add="expense">${icon('plus')} Добавить</button></div>
+    ${financeDayFilter ? `<div class="finance-heading"><p class="note">${connectedDateLabel(financeDayFilter)} · все валюты</p>
+      <button class="subtle" data-finance-all-dates>Все даты</button></div>` : ''}
     <div class="finance-filters" role="group" aria-label="Фильтр операций">${Object.entries(filters).map(([key,title]) =>
       `<button class="choice ${financeFilter === key ? 'picked' : ''}" data-finance-filter="${key}" aria-pressed="${financeFilter === key}">${title}</button>`).join('')}</div>
     ${financeOperationList(rows)}
@@ -363,7 +365,8 @@ function financeOperationForm(row,draft) {
   const repeat = row.repeat || 'none';
   const directDebt = draft.debtId ? financeDebt(draft.debtId) : null;
   const categories = [...new Set(Object.keys(financeKinds).flatMap(financeCategories))];
-  const debts = financeLedger().debts.filter(debt => debt.currency === financeLedger().currency &&
+  const code = row.id ? financeTxnCurrency(row) : financeLedger().currency;
+  const debts = financeLedger().debts.filter(debt => debt.currency === code &&
     (financeDebtLeft(debt,row.id) > 0 || row.debtId === debt.id));
   return `<form class="finance-form" data-finance-form="operation">
     <div class="planner-fields"><label class="planner-field">Тип<select name="kind" ${directDebt?'disabled':''}>
@@ -373,7 +376,7 @@ function financeOperationForm(row,draft) {
         <option value="planned" ${paid?'':'selected'}>По плану</option></select></label></div>
     ${financeField('title','Название',{value:row.title,attributes:'required maxlength="100" placeholder="Например, продукты" '})}
     <div class="planner-fields">${financeAmountField(row.amount != null ? financeAmount(row) : null,'Сумма',false)}
-      ${financeField('date','Дата',{value:row.date || day(),type:'date',attributes:'required'})}</div>
+      ${financeField('date','Дата',{value:row.date || financeDayFilter || day(),type:'date',attributes:'required'})}</div>
     ${financeField('category','Категория',{value:row.category ?? '',attributes:'list="finance-categories" maxlength="55" placeholder="Выбрать или вписать"'})}
     <datalist id="finance-categories">${categories.map(category=>`<option value="${safe(category)}"></option>`).join('')}</datalist>
     <label class="planner-field" data-finance-repeat-field ${paid?'hidden':''}>Повтор<select name="repeat" ${paid?'disabled':''}>
@@ -512,6 +515,7 @@ function financeOpenDebt(debt) {
 function financeOpenShopping(item) {
   tab = 'finance';
   financePane = 'operations';
+  financeDayFilter = '';
   render();
   scrollTo(0,0);
   financeOpenOperation({
@@ -693,6 +697,9 @@ function financeClick(event) {
     financePane = data.financePane;
     render();
     document.querySelector(`[data-finance-pane="${financePane}"]`)?.focus({preventScroll:true});
+  } else if (data.financeAllDates !== undefined) {
+    financeDayFilter = '';
+    render();
   } else if (data.financeFilter) {
     financeFilter = data.financeFilter;
     render();
@@ -708,7 +715,7 @@ function financeClick(event) {
   } else if (data.financeAdd) {
     financeOpenOperation({kind:data.financeAdd==='income'?'income':'expense',paid:data.financeAdd!=='planned'});
   } else if (data.financeRow) {
-    const row = financeRows().find(item=>item.id===data.financeRow);
+    const row = state.transactions.find(item=>item.id===data.financeRow);
     if (row) financeOpenRow(row);
   } else if (data.financeClose !== undefined) financeClose();
   else if (data.financeBalance !== undefined) {

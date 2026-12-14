@@ -127,12 +127,7 @@ function spaceBathScene() {
     <div class="b-mat"></div></div>`;
 }
 
-function spaceRoomList() {
-  return `<div class="space-world"><h1>Мой мир</h1><div class="grid space-room-tiles">
-    ${Object.entries(spaceRooms).map(([key,title]) => `<button class="tile" data-space-room="${key}">
-      ${key === 'kitchen' ? icon('home') : icon('leaf')}<strong>${title}</strong></button>`).join('')}
-    </div></div>`;
-}
+function spaceRoomList() { return connectedWorld(); }
 
 function spaceRoomView() {
   const {room,page} = spaceView;
@@ -281,9 +276,11 @@ function spaceBook() {
 }
 
 function spaceMenu() {
-  const menu = [...spaceData().menu].sort((a,b) => a.date.localeCompare(b.date) ||
+  const menu = spaceData().menu.filter(item=>!connectedMenuDate || item.date===connectedMenuDate).sort((a,b) => a.date.localeCompare(b.date) ||
     spaceMeals.indexOf(a.meal)-spaceMeals.indexOf(b.meal));
-  return `<section class="card book-menu"><h2>Запланированные блюда</h2>
+  return `<section class="card book-menu"><div class="space-heading"><h2>Запланированные блюда</h2>
+    ${connectedMenuDate ? '<button class="secondary" data-space-menu-all>Все даты</button>' : ''}</div>
+    ${connectedMenuDate ? `<p class="note">${connectedDateLabel(connectedMenuDate)}</p>` : ''}
     ${menu.length ? `<ul>${menu.map(item => `<li><div><small>${safe(plannerFormatDate.format(new Date(item.date+'T12:00:00')))} · ${safe(item.meal)}</small>
       <button class="subtle" data-space-recipe="${safe(item.recipeId)}">${safe(item.title)}</button></div>
       <button class="secondary space-close" data-space-menu-remove="${safe(item.id)}" aria-label="Убрать из меню">×</button></li>`).join('')}</ul>`
@@ -308,7 +305,7 @@ function spaceRecipeDetail(recipe,planned = false) {
     </div>
     <details class="space-recipe-menu" ${planned ? 'open' : ''}><summary>Добавить в меню</summary>
       <form class="space-form" data-space-form="menu" data-recipe="${safe(recipe.id)}">
-        <div class="planner-fields"><label class="planner-field">Дата<input type="date" name="date" value="${day()}" required></label>
+        <div class="planner-fields"><label class="planner-field">Дата<input type="date" name="date" value="${connectedMenuDate || day()}" required></label>
           <label class="planner-field">Приём пищи<select name="meal">${spaceMeals.map(meal => `<option>${meal}</option>`).join('')}</select></label></div>
         <button class="secondary" type="submit">Запланировать блюдо</button>
       </form>
@@ -471,6 +468,7 @@ function spaceBack() {
     else if (dialog.id === 'routine-dialog') routineCloseDialog();
     else if (dialog.id === 'health-dialog') healthClose();
     else if (dialog.id === 'finance-dialog') financeClose();
+    else if (dialog.id === 'gcSheet') gcClose();
     else dialog.close();
     return;
   }
@@ -498,6 +496,7 @@ function spaceBack() {
     } else spaceConfirmExit(now);
     return;
   }
+  if (connectedReturn()) return;
   if (tab === 'world' || tab === 'fridge') {
     if (spaceView.page === 'menu') return spaceNavigate({...spaceView,page:'book'});
     if (spaceView.page) return spaceNavigate({room:spaceView.room,page:''});
@@ -588,7 +587,10 @@ function spaceSubmit(event) {
     if (!menu.some(item => item.recipeId === recipe.id && item.date === values.date && item.meal === values.meal)) {
       menu.push({id:id(),recipeId:recipe.id,title:recipe.title,date:values.date,meal:values.meal});
     }
-    if (save()) spaceNavigate({...spaceView,page:'menu'});
+    if (save()) {
+      if (connectedMenuDate) connectedMenuDate = values.date;
+      spaceNavigate({...spaceView,page:'menu'});
+    }
     return;
   } else if (kind === 'timer') {
     const duration = Number(values.minutes);
@@ -611,6 +613,7 @@ function spaceClick(event) {
   const data = button.dataset;
   if (data.tab === 'world') {
     spaceView = {room:'',page:''};
+    connectedMenuDate = '';
     return;
   }
   if (data.spaceBack !== undefined) {
@@ -691,6 +694,9 @@ function spaceClick(event) {
     spaceShowDialog('Новая категория',`<form class="space-form" data-space-form="category">
       <label class="planner-field">Название<input name="title" maxlength="70" required></label>
       <button class="primary" type="submit">Создать</button></form>`);
+  } else if (data.spaceMenuAll !== undefined) {
+    connectedMenuDate = '';
+    render();
   } else if (data.spaceMenuRemove) {
     const store = spaceData();
     store.menu = store.menu.filter(item => item.id !== data.spaceMenuRemove);
@@ -719,7 +725,7 @@ function installSpaces() {
   let touch;
   document.addEventListener('touchstart',event => {
     const point = event.touches[0];
-    const noGesture = event.target.closest('input, textarea, select, [contenteditable], [data-no-back-gesture], .health-table-wrap');
+    const noGesture = event.target.closest('input, textarea, select, [contenteditable], [data-no-back-gesture], .health-table-wrap, .world-stage');
     touch = !noGesture && event.touches.length === 1 && point.clientX < 56
       ? {x:point.clientX,y:point.clientY} : null;
   },{passive:true});

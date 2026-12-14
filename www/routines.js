@@ -210,23 +210,14 @@ function routineStats() {
     </section>`).join('')}`;
 }
 
-const routineRefusalSteps = [
-  ['Проверь, хочешь ли пропустить именно это дело', 'Остальные дела останутся в плане.', 'Да, это дело'],
-  ['Можно сделать один маленький шаг', 'Если сил мало, попробуй начать с самого простого шага.', 'Продолжить отказ'],
-  ['Может, позже сегодня?', 'Можно оставить дело в списке и вернуться к нему в удобное время.', 'Всё равно пропустить'],
-  ['Пропуск только на сегодня', 'Настроенные дни и напоминания на будущее сохранятся.', 'Продолжить'],
-  ['Записать отказ?', 'Дело будет отмечено в статистике как отказ за сегодня. Завтра оно снова появится по расписанию.', 'Записать отказ'],
-];
-
 function routineDialogContent() {
   if (routineDialog.kind === 'settings') return routineSettings();
   if (routineDialog.kind === 'stats') return routineStats();
   const task = state.tasks.find(item => item.id === routineDialog.taskId);
-  const [title, message, action] = routineRefusalSteps[routineDialog.step];
-  return `<small>Проверка ${routineDialog.step + 1} из ${routineRefusalSteps.length}</small>
-    <h2 id="routine-dialog-title">${title}</h2><p><strong>${safe(task?.title)}</strong></p><p>${message}</p>
+  return `<h2 id="routine-dialog-title">Пропустить сегодня?</h2>
+    <p><strong>${safe(task?.title)}</strong></p><p>К делу можно вернуться из плана.</p>
     <div class="routine-dialog-actions"><button class="secondary" data-routine-close>Оставить в плане</button>
-    <button class="primary" data-routine-confirm>${action}</button></div>`;
+    <button class="primary" data-routine-confirm>Пропустить сегодня</button></div>`;
 }
 
 function routineShowDialog(dialog) {
@@ -262,10 +253,6 @@ function routineSelectBlock(button) {
 
 function routineConfirm() {
   const dialog = routineDialog;
-  if (dialog.step < routineRefusalSteps.length - 1) {
-    routineShowDialog({ ...dialog, step: dialog.step + 1 });
-    return;
-  }
   const task = state.tasks.find(item => item.id === dialog.taskId && item.enabled);
   routineCloseDialog();
   if (!task || dialog.date !== day() || routineResolved(task)) return;
@@ -358,7 +345,7 @@ function routineClick(event) {
   else if (action.routineRefuse) {
     const task = state.tasks.find(item => item.id === action.routineRefuse && item.enabled);
     if (task && !routineResolved(task)) {
-      routineShowDialog({ kind: 'refusal', taskId: task.id, step: 0, date: day(), origin: button });
+      routineShowDialog({ kind: 'refusal', taskId: task.id, date: day(), origin: button });
     }
   } else if (action.routineUndo) {
     delete state.routineRefusals?.[day()+':'+action.routineUndo];

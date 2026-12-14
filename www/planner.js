@@ -128,6 +128,8 @@ function plannerTaskDetails(task,key) {
       ${isToday && blockSkipped && !completed && !skipped ? `<button class="secondary" data-routine-restore="${block}">Вернуть блок в план</button>` : ''}
       ${task.activityId && key >= day() && !completed && !skipped ? `<button class="subtle" data-planner-reroll="${safe(task.id)}">Заменить занятие</button>` : ''}
       <button class="subtle" data-planner-edit="${safe(task.id)}">Настройки дела</button>
+      ${task.goalId && state.goals.some(goal=>goal.id===task.goalId)
+        ? '<button class="subtle" data-connected="dreams">Открыть цели</button>' : ''}
     </div>${plannerActivityDetails(task)}`;
 }
 
@@ -459,7 +461,7 @@ function plannerEditor(task) {
   const category = task.category || 'Дом';
   const categoriesForEditor = [...new Set([category,...plannerCategories])];
   const block = routineTaskBlock(task);
-  const date = task.plan?.date ?? (setup ? day() : plannerDate ?? day());
+  const date = task.plan?.date ?? plannerDialog?.date ?? (setup ? day() : plannerDate ?? day());
   const savedDays = plannerSavedDays(task);
   const selected = Array.isArray(task.plan?.days) || savedDays.length
     ? savedDays : ['weekly','monthly'].includes(task.frequency) || category === 'Стирка' ? [6] : [0,1,2,3,4,5,6];

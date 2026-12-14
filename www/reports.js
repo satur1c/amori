@@ -51,7 +51,7 @@ function reportDailyRows(dates, { includeEvents = true } = {}) {
   const refusals = reportGroup(Object.entries(state.routineRefusals ?? {}).filter(([, entry]) => entry), dateOfKey);
   const intakes = reportGroup(Object.entries(state.intakes ?? {}).filter(([, done]) => done), dateOfKey);
   const measurements = reportGroup(state.measurements ?? [], row => row.date);
-  const journal = reportGroup(state.journal ?? [], reportLocalJournalDate);
+  const journal = reportGroup(state.journal ?? [], row => row.day || reportLocalJournalDate(row));
   const transactions = reportGroup(state.transactions ?? [], row => row.date);
   const meals = reportGroup(Object.entries(state.kitchen?.meals ?? {}).filter(([, checked]) => checked), dateOfKey);
   const housework = reportGroup(Object.entries(state.bath?.checks ?? {}).filter(([, checked]) => checked), dateOfKey);
