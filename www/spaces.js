@@ -78,7 +78,10 @@ function spaceShoppingList(items,editable = false) {
   return items.length ? `<ul class="space-shopping-list">${items.map(item => `<li>
     <div><strong>${safe(item.title)}</strong>${item.qty ? `<small>${safe(item.qty)}</small>` : ''}
       ${item.recipes?.length ? `<small>${safe(item.recipes.join(', '))}</small>` : ''}</div>
-    ${editable ? `<button class="secondary" data-shop-done="${state.shopping.indexOf(item)}" aria-label="Куплено: ${safe(item.title)}">Куплено</button>` : ''}
+    ${editable ? `<div class="space-shopping-actions">
+      <button class="secondary" data-shop-done="${state.shopping.indexOf(item)}" aria-label="Куплено: ${safe(item.title)}">Куплено</button>
+      ${tab === 'shopping' ? `<button class="subtle" data-shop-finance="${state.shopping.indexOf(item)}" aria-label="Записать расход: ${safe(item.title)}">В расходы</button>` : ''}
+    </div>` : ''}
   </li>`).join('')}</ul>` : '<p class="note">Список пока пуст.</p>';
 }
 
@@ -467,6 +470,7 @@ function spaceBack() {
     else if (dialog.id === 'task-planner-dialog') plannerClose();
     else if (dialog.id === 'routine-dialog') routineCloseDialog();
     else if (dialog.id === 'health-dialog') healthClose();
+    else if (dialog.id === 'finance-dialog') financeClose();
     else dialog.close();
     return;
   }
@@ -631,6 +635,9 @@ function spaceClick(event) {
     const store = spaceView.store;
     spaceShowDialog('Что купить',spaceShoppingForm(store)+
       `<div data-space-shopping-list>${spaceShoppingList(spaceShoppingRows(store),true)}</div>`);
+  } else if (data.shopFinance !== undefined) {
+    const item = state.shopping[Number(data.shopFinance)];
+    if (item) financeOpenShopping(item);
   } else if (data.shopDone !== undefined) {
     const index = Number(data.shopDone);
     const item = state.shopping[index];
