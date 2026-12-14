@@ -35,3 +35,66 @@ html,body{background:var(--bg);color:var(--ink);margin:0;max-width:100%;overflow
   flex: 1 1 auto;
   margin-top: 0;
 }
+
+.routine-heading, .routine-task-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.routine-heading h2, .routine-heading h3 { margin: 0; }
+.routine-card .routine-heading > .secondary { min-height: 44px; }
+.routine-blocks {
+  display: grid;
+  grid-template-columns: repeat(3,minmax(0,1fr));
+  gap: 6px;
+  margin: 12px 0;
+}
+.routine-blocks .choice { padding: 8px 4px; min-height: 52px; }
+.routine-blocks small { display: block; }
+.routine-blocks button:disabled { opacity: .62; cursor: default; }
+.routine-list { list-style: none; padding: 0; margin: 6px 0; }
+.routine-task, .routine-stat-day { padding: 12px 0; border-top: 1px solid var(--line); }
+.routine-task-line span { overflow-wrap: anywhere; min-width: 0; }
+.routine-task-actions, .routine-footer, .routine-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+.routine-task-actions { margin-top: 6px; }
+.routine-footer { justify-content: space-between; margin-top: 6px; }
+.routine-task-actions button, .routine-footer button, .routine-dialog button { min-height: 44px; }
+.routine-refuse { font-size: 12px; color: var(--muted); }
+.routine-dialog {
+  box-sizing: border-box;
+  width: min(100% - 24px, 560px);
+  max-height: 84vh;
+  margin: auto;
+  border-radius: 20px;
+  overflow-y: auto;
+  color: var(--ink);
+  padding: 18px;
+}
+.routine-dialog::backdrop { background: #08091fbc; }
+.routine-dialog h2 { margin: 0 42px 12px 0; font-size: 19px; }
+.routine-dialog p { margin: 8px 0; }
+.routine-dialog-close { position: absolute; top: 8px; right: 8px; min-width: 44px; }
+.routine-dialog-actions { margin-top: 16px; }
+.routine-settings-group { border-top: 1px solid var(--line); padding: 10px 0; }
+.routine-settings-group summary { cursor: pointer; min-height: 32px; }
+.routine-settings-task {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  gap: 8px;
+  min-width: 0;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.routine-settings-task legend { overflow-wrap: anywhere; }
+.routine-field { min-width: 0; margin: 0; }
+.routine-field :is(input, select) { box-sizing: border-box; margin: 4px 0 0; min-width: 0; padding: 8px 4px; }
+.routine-dialog .routine-error:empty { display: none; }
+.routine-error { color: #f0a8b8; }
