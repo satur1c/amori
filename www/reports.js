@@ -443,7 +443,7 @@ function installReports() {
   });
   const plugin = reportNative();
   if (!plugin) return;
-  plugin.addListener('weeklyReport', event => {
+  const openWeeklyReport = event => {
     if (!plannerUnlocked()) return;
     guidedId = '';
     modal = '';
@@ -451,9 +451,12 @@ function installReports() {
     selectedDate = event.sunday <= day() ? event.sunday : day();
     render();
     reportOpen('week',selectedDate);
-  }).catch(error => console.error('AMORI weekly highlights:',error));
+  };
+  Promise.resolve()
+    .then(() => plugin.addListener('weeklyReport',openWeeklyReport))
+    .catch(error => console.error('AMORI weekly highlights:',error));
   document.addEventListener('visibilitychange',() => {
     if (document.visibilityState === 'visible') refreshReportNotification();
   });
-  reportSync();
+  Promise.resolve().then(reportSync).catch(error => console.error('AMORI weekly highlights:',error));
 }

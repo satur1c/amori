@@ -273,7 +273,7 @@ document.addEventListener('submit',e=>{let f=e.target;if(!['gcEventForm','gcCatF
 
 }
 
-installRoutines();
-installReports();
 installPlanner();
+installRoutines();
 installHealth();
+installReports();
