@@ -19,6 +19,12 @@ if (!manifest.includes('android:name=".WeeklyHighlightsReceiver"')) {
     </application>`)
     .replace('</manifest>', '    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />\n</manifest>'));
 }
+const configuredManifest = await readFile(manifestPath,'utf8');
+if (!configuredManifest.includes('android.permission.CAMERA')) {
+  await writeFile(manifestPath, configuredManifest.replace('</manifest>',
+    '    <uses-permission android:name="android.permission.CAMERA" />\n'+
+    '    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>'));
+}
 await cp('native/android/app/src/main', androidApp, { recursive: true });
 await mkdir(artwork, { recursive: true });
 await copyFile('icon.png', artwork + '/amori_launch_art.png');

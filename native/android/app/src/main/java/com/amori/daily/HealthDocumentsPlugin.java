@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.CancellationSignal;
 import android.os.ParcelFileDescriptor;
+import android.util.Base64;
 import android.print.PageRange;
 import android.print.PrintAttributes;
 import android.print.PrintDocumentAdapter;
@@ -34,6 +35,19 @@ import org.json.JSONArray;
 public class HealthDocumentsPlugin extends Plugin {
     @PluginMethod
     public void savePdf(PluginCall call) {
+        pickPdfDestination(call);
+    }
+
+    @PluginMethod
+    public void savePdfBytes(PluginCall call) {
+        if (call.getString("base64") == null) {
+            call.reject("Missing PDF bytes");
+            return;
+        }
+        pickPdfDestination(call);
+    }
+
+    private void pickPdfDestination(PluginCall call) {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType("application/pdf")
@@ -55,12 +69,14 @@ public class HealthDocumentsPlugin extends Plugin {
         new Thread(() -> {
             try (OutputStream stream = getContext().getContentResolver().openOutputStream(file)) {
                 if (stream == null) throw new IOException("Cannot open selected file");
-                new HealthTable(call).write(stream, new PageRange[]{PageRange.ALL_PAGES});
+                String encoded = call.getString("base64");
+                if (encoded == null) new HealthTable(call).write(stream, new PageRange[]{PageRange.ALL_PAGES});
+                else stream.write(Base64.decode(encoded, Base64.DEFAULT));
                 JSObject response = new JSObject();
                 response.put("saved", true);
                 call.resolve(response);
             } catch (IOException | RuntimeException error) {
-                call.reject("Cannot save the health table", error);
+                call.reject("Cannot save the PDF", error);
             }
         }).start();
     }

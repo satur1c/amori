@@ -63,7 +63,7 @@ function reportDailyRows(dates, { includeEvents = true } = {}) {
     const complete = completions.get(date) ?? [];
     const refused = refusals.get(date) ?? [];
     return {
-      date, complete, refused, skipped: routineBlocks.filter(block => routineSkipped(block.id, date)),
+      date, complete, refused, skipped: routineDayBlocks().filter(block => routineSkipped(block.id, date)),
       housework: housework.get(date)?.length ?? 0,
       meals: (meals.get(date) ?? []).map(([key]) => key.slice(10)),
       steps: reportNumber(log.steps ?? latest('steps')),

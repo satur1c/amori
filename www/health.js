@@ -100,7 +100,9 @@ function healthJournal() {
   const key = healthKey();
   const todayRows = records.filter(record => record.date === key);
   return `<section class="card"><div class="health-heading"><div><h2>Дневник показателей</h2><small>${healthDateLabel(key)}</small></div>
-    <button class="primary" data-health-add="measurement">Добавить замер</button></div>
+    <button class="primary" data-health-add="measurement" data-health-quick>Пульс и давление</button></div>
+    <div class="health-actions"><button class="secondary" data-health-add="measurement">Добавить другой замер</button>
+      <small>Замеров за день · ${todayRows.length}</small></div>
     ${todayRows.length ? todayRows.map(healthMeasurementCard).join('') : '<p class="note">На выбранную дату замеров пока нет.</p>'}
   </section>
   <section class="card"><div class="health-heading"><h2>История измерений</h2><button class="secondary" data-health-table aria-expanded="${healthTableMode}">${healthTableMode?'Свернуть таблицу':'Открыть таблицу'}</button></div>
@@ -256,8 +258,10 @@ function healthFieldsForDialog(kind,entry) {
   if (kind === 'measurement') {
     const inputs = healthFields.map(([key,label,unit]) => healthInput(key,label+(unit?' · '+unit:''),entry[key],
       'type="number" step="any" min="'+(key==='well'?1:0)+'"'+(key==='spo2'?' max="100"':['pain','well'].includes(key)?' max="10"':'')));
-    return `<div class="health-fields">${date}${time}</div><div class="health-fields">${inputs.join('')}</div>
+    const extra = `<div class="health-fields">${inputs.slice(3).join('')}</div>
       ${healthInput('weather','Погода',entry.weather,'maxlength="100"')}${healthTextarea('symptoms','Симптомы',entry.symptoms)}${healthTextarea('note','Заметка о замере',entry.note)}`;
+    return `<div class="health-fields">${date}${time}</div><div class="health-fields">${inputs.slice(0,3).join('')}</div>
+      ${entry.quick ? `<details class="health-extra"><summary>Другие показатели и заметка</summary>${extra}</details>` : extra}`;
   }
   if (kind === 'rx') return name+healthSubstance(entry)+`<div class="health-fields">
     ${healthInput('dose','Назначенная дозировка (мг или как в рецепте)',entry.dose,'maxlength="100"')}
@@ -327,6 +331,7 @@ function healthShow(kind,entry = {},origin = null) {
     <form id="health-form">${healthFieldsForDialog(kind,entry)}
       <p class="health-error" role="alert"></p>
       <button class="primary galaxy-wide" type="submit">${kind==='intake'?'Записать приём':'Сохранить'}</button>
+      ${kind==='measurement' && !editing ? '<button class="secondary galaxy-wide" type="submit" name="save-another" value="yes">Сохранить и добавить ещё</button>' : ''}
       ${editing && kind!=='intake' ? '<button class="subtle danger" type="button" data-health-delete>Удалить запись</button>' : ''}
     </form>`;
   if (!dialog.open) dialog.showModal();
@@ -363,6 +368,7 @@ function healthSaveMeasurement(data,entry) {
   if (entry.index != null) state.measurements[entry.index] = row;
   else state.measurements.push(row);
   delete row.index;
+  delete row.quick;
   healthDate = row.date;
   healthMonth = row.date.slice(0,7);
 }
@@ -448,10 +454,16 @@ function healthSaveForm(event) {
     healthDate = data.get('date');
     healthMonth = healthDate.slice(0,7);
   }
+  const another = kind === 'measurement' && event.submitter?.name === 'save-another';
   healthClose();
   healthReconcileShopping();
   save();
   render();
+  if (another) {
+    healthShow('measurement',{date:healthDate,quick:entry.quick},$('.health-workspace [data-health-add="measurement"]'));
+    $('#health-form [name="sys"]').focus();
+    notice('Замер сохранён');
+  }
   if (kind==='treatments') schedule({refreshMedication:true,requestPermission:data.has('remind')});
   if (['treatments','kit','intake'].includes(kind)) healthCheckStock();
   if (kind==='intake') notice('Приём записан');
@@ -640,7 +652,7 @@ function healthClick(event) {
     render();
     $('#app [data-health-table]')?.focus({preventScroll:true});
   } else if (data.healthExport) healthExport(data.healthExport);
-  else if (data.healthAdd) healthShow(data.healthAdd,{},button);
+  else if (data.healthAdd) healthShow(data.healthAdd,{quick:data.healthQuick !== undefined},button);
   else if (data.healthEdit) {
     const entry = data.healthEdit==='measurement'
       ? healthRows().find(row=>row.index===Number(data.healthId))

@@ -483,3 +483,37 @@ button, button :is(span,strong,small) { text-align: center; }
 }
 .planner-timer-clock { font-size: 38px; font-weight: 300; font-variant-numeric: tabular-nums; }
 .planner-timer button { min-height: 44px; }
+
+/* Keep separate actions and text readable at narrow widths. */
+.planner-task-actions, .routine-footer, .routine-dialog-actions, .health-actions { gap: 8px 12px; }
+.planner-task-actions, .routine-footer, .health-actions { margin-top: 12px; }
+.card > :is(p, .note) + button, .card > button + :is(p, .note),
+.modal form > button + button, .card form > button + button { margin-top: 10px; }
+.modal > button + :is(h2,p), .modal > :is(p,h2) + button { margin-top: 12px; }
+.banner > p + button, .planner-task-note, .health-extra, .qr-settings > p { margin-top: 12px; }
+.planner-task-note { white-space: pre-wrap; overflow-wrap: anywhere; }
+.planner-setup-choices, .planner-life { margin: 14px 0; }
+.planner-life > summary, .qr-settings > summary { cursor: pointer; font-weight: 600; }
+.planner-life .planner-fields { margin-top: 12px; }
+.planner-life textarea, .planner-field textarea { resize: vertical; }
+.routine-card .routine-blocks { display: flex; flex-wrap: wrap; }
+.routine-card .routine-blocks button { flex: 1 1 64px; display: grid; align-content: center; gap: 1px; min-width: 0; }
+.routine-card .routine-blocks strong { max-width: 100%; overflow-wrap: anywhere; font-size: 13px; }
+.planner-block-heading { margin-top: 8px; }
+.planner-block-add { display: grid; place-items: center; width: 44px; height: 44px; flex: 0 0 44px; padding: 6px; }
+.planner-block-add .icon { width: 20px; height: 20px; margin: 0; }
+.planner-day-section { position: relative; margin: 9px 0; }
+.planner-day-section > .planner-block-add { position: absolute; inset: 3px 4px auto auto; }
+.planner-day-group summary { min-height: 51px; padding: 14px 55px 11px 11px; overflow-wrap: anywhere; }
+.planner-day-group > p { padding: 2px 12px 12px; }
+.routine-block-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(120px,1fr)); gap: 9px; margin: 12px 0; }
+.routine-block-field { min-width: 0; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 12px; }
+.routine-block-field button { margin-top: 8px; min-height: 44px; }
+.planner-weekday-field[hidden] { display: none; }
+.qr-category { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 10px; }
+.qr-category > summary { cursor: pointer; }
+.qr-category > button { margin: 10px 0; }
+.qr-task-setting { display: grid; gap: 4px; padding: 8px 0; }
+#qr-scan-area { margin-top: 12px; }
+#qr-scan-area video { width: 100%; max-height: 35vh; border-radius: 12px; }
+#qr-scan-area p:empty { display: none; }
