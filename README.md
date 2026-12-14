@@ -20,6 +20,7 @@ npm run check
 npm run build
 npx cap add android
 npx cap sync android
+npm run configure:android
 cd android && ./gradlew assembleDebug
 ```
 

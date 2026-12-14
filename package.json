@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "build": "node scripts/build.mjs",
+    "configure:android": "node scripts/configure-android.mjs",
     "check": "node --check www/app.js"
   },
   "dependencies": {

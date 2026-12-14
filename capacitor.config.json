@@ -1,1 +1,1 @@
-{"appId":"com.amori.daily","appName":"AMORI","webDir":"www","server":{"androidScheme":"https"},"plugins":{"LocalNotifications":{"smallIcon":"ic_stat_icon","iconColor":"#83956c"}}}
+{"appId":"com.amori.daily","appName":"AMORI","webDir":"www","android":{"backgroundColor":"#08091f"},"server":{"androidScheme":"https"},"plugins":{"LocalNotifications":{"smallIcon":"ic_stat_icon","iconColor":"#83956c"}}}

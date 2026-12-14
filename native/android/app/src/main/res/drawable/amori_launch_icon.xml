@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fit the square artwork inside the circular mask of the 288 dp splash icon. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:inset="78dp">
+    <bitmap
+        android:src="@drawable/amori_launch_art"
+        android:gravity="fill"
+        android:filter="true" />
+</inset>

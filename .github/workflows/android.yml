@@ -50,6 +50,8 @@ jobs:
           cp icon.png assets/icon.png
           npm install --no-save @capacitor/assets
           npx capacitor-assets generate --android --assetPath assets
+      - name: Configure AMORI launch screen
+        run: npm run configure:android
       - name: Set increasing Android version
         run: |
           sed -i -E "s/versionCode[[:space:]]+[0-9]+/versionCode $((100000 + GITHUB_RUN_NUMBER))/" android/app/build.gradle
