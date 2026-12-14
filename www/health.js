@@ -501,12 +501,12 @@ async function healthCheckStock() {
       if (!healthIsLow(stock) || stock.lowNotified || healthStockChecks.has(stock.id)) continue;
       healthStockChecks.add(stock.id);
       try {
-        await LocalNotifications.schedule({notifications:[{
+        await LocalNotifications.schedule({notifications:[reminderDisplay({
           id:healthNoticeId(stock.id),title:'AMORI · Пополнить аптечку',
           body:stock.name+' · осталось '+stock.stock+' шт.',
           schedule:{at:new Date(Date.now()+1500),allowWhileIdle:true},
           extra:{health:'kit'},
-        }]});
+        })]});
         const current = healthStock(stock.id);
         if (current && healthIsLow(current)) { current.lowNotified = true; save(); }
         else await LocalNotifications.cancel({notifications:[{id:healthNoticeId(stock.id)}]});
@@ -524,7 +524,7 @@ function healthReminderNotes() {
       return (days.length === 7 ? [null] : days).map(weekday=>({
         title:'AMORI · Лекарства',body:entry.name+' · время по записанному назначению',
         schedule:{on:{hour,minute,...(weekday===null?{}:{weekday:weekday+1})},allowWhileIdle:true},
-        extra:{health:'treatments'},
+        extra:{health:'treatments',treatment:entry.id},
       }));
     }));
 }

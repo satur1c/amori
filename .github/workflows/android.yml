@@ -115,7 +115,7 @@ jobs:
       - name: Verify packaged planner assets
         run: |
           APK=android/app/build/outputs/apk/debug/app-debug.apk
-          for asset in index.html planner.js routines.js health.js qr.js spaces.js recipes.js finance.js finance-files.js styles.css vendor/amori-build.js; do
+          for asset in index.html planner.js routines.js health.js qr.js spaces.js recipes.js finance.js finance-files.js support.js connections.js reminders.js styles.css vendor/amori-build.js; do
             unzip -p "$APK" "assets/public/$asset" | cmp - "www/$asset"
           done
       - name: Name APK

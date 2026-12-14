@@ -6,12 +6,11 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "configure:android": "node scripts/configure-android.mjs",
-    "check": "node --check www/app.js && node --check www/routines.js && node --check www/reports.js && node --check www/planner-catalog.js && node --check www/planner.js && node --check www/health.js && node --check www/qr.js && node --check www/spaces.js && node --check www/recipes.js && node --check www/finance.js && node --check www/finance-files.js && node --test tests/reports-startup.test.mjs tests/finance.test.mjs"
+    "check": "node --check www/app.js && node --check www/routines.js && node --check www/reports.js && node --check www/planner-catalog.js && node --check www/planner.js && node --check www/health.js && node --check www/qr.js && node --check www/spaces.js && node --check www/recipes.js && node --check www/finance.js && node --check www/finance-files.js && node --check www/support.js && node --check www/connections.js && node --check www/reminders.js && node --test tests/reports-startup.test.mjs tests/finance.test.mjs tests/reminders.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.0",
     "@capacitor/app": "^7.1.2",
-    "@capacitor/cli": "^7.4.0",
     "@capacitor/core": "^7.4.0",
     "@capacitor/local-notifications": "^7.0.0",
     "@capacitor/preferences": "^7.0.0",
@@ -20,6 +19,12 @@
     "qrcode": "^1.5.4"
   },
   "devDependencies": {
+    "@capacitor/cli": "^7.4.0",
     "esbuild": "^0.25.0"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "^8.1.8"
+    }
   }
 }
