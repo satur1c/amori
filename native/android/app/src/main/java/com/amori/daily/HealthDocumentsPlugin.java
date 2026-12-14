@@ -35,7 +35,7 @@ import org.json.JSONArray;
 public class HealthDocumentsPlugin extends Plugin {
     @PluginMethod
     public void savePdf(PluginCall call) {
-        pickPdfDestination(call);
+        pickDestination(call, "application/pdf", "AMORI-health.pdf");
     }
 
     @PluginMethod
@@ -44,14 +44,26 @@ public class HealthDocumentsPlugin extends Plugin {
             call.reject("Missing PDF bytes");
             return;
         }
-        pickPdfDestination(call);
+        pickDestination(call, "application/pdf", "AMORI-health.pdf");
     }
 
-    private void pickPdfDestination(PluginCall call) {
+    @PluginMethod
+    public void saveFileBytes(PluginCall call) {
+        String mimeType = call.getString("mimeType", "");
+        boolean supported = "application/json".equals(mimeType) || "application/pdf".equals(mimeType)
+            || "image/jpeg".equals(mimeType) || "image/png".equals(mimeType) || "image/webp".equals(mimeType);
+        if (!supported || call.getString("base64") == null) {
+            call.reject("Unsupported file or missing bytes");
+            return;
+        }
+        pickDestination(call, mimeType, "AMORI");
+    }
+
+    private void pickDestination(PluginCall call, String mimeType, String fallbackName) {
         Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
-            .setType("application/pdf")
-            .putExtra(Intent.EXTRA_TITLE, call.getString("filename", "AMORI-health.pdf"));
+            .setType(mimeType)
+            .putExtra(Intent.EXTRA_TITLE, call.getString("filename", fallbackName));
         startActivityForResult(call, intent, "saveResult");
     }
 
@@ -76,7 +88,7 @@ public class HealthDocumentsPlugin extends Plugin {
                 response.put("saved", true);
                 call.resolve(response);
             } catch (IOException | RuntimeException error) {
-                call.reject("Cannot save the PDF", error);
+                call.reject("Cannot save the file", error);
             }
         }).start();
     }
