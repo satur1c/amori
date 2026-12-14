@@ -339,3 +339,71 @@ html,body{background:var(--bg);color:var(--ink);margin:0;max-width:100%;overflow
 .planner-error:empty { display: none; }
 .planner-activity h3 { margin: 5px 0; }
 .planner-activity ol, .planner-materials ol { padding-left: 20px; }
+
+.health-tabs, .health-med-tabs, .health-fields, .health-measure-values {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.health-tabs { grid-template-columns: repeat(3,minmax(0,1fr)); margin: 12px 0; }
+.health-tabs button, .health-med-tabs button { padding: 8px 4px; min-height: 48px; font-size: 13px; overflow-wrap: anywhere; }
+.health-heading, .health-calendar-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.health-heading h2, .health-heading h3 { margin: 0; }
+.health-heading h2 { font-size: 17px; }
+.health-heading h3 { font-size: 15px; }
+.health-heading button, .health-actions button, .health-record button { min-height: 44px; }
+.health-calendar h2 { font: 400 20px Georgia,serif; }
+.health-calendar h2::first-letter { text-transform: uppercase; }
+.health-arrow { min-width: 44px; font-size: 17px; }
+.health-calendar-grid { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; margin: 12px 0 6px; }
+.health-calendar-grid > small { text-align: center; padding-bottom: 4px; }
+.health-calendar .health-day { display: grid; justify-items: center; align-content: center; gap: 5px; min-height: 45px; padding: 4px 0; font-size: 13px; }
+.health-day[aria-current="date"]:not(.picked) { border-color: #bba0d599; }
+.health-day-dots { min-height: 5px; display: flex; gap: 2px; }
+.health-day-dots i, .health-calendar-footer i { display: inline-block; height: 5px; width: 5px; border-radius: 50%; }
+.health-dot-measure { background: #c4a4e0; }
+.health-dot-note { background: #e4a5bc; }
+.health-dot-intake { background: #9dc5c0; }
+.health-calendar-footer small { font-size: 10px; }
+.health-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 7px 0; }
+.health-record { padding: 11px 0; margin-top: 8px; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.health-record p, .health-workspace p.note { margin: 6px 0; }
+.health-multiline { white-space: pre-wrap; overflow-wrap: anywhere; }
+.health-measure-values { margin: 7px 0; }
+.health-measure-values div { min-width: 0; border-radius: 10px; padding: 6px 8px; background: #14142a9e; }
+.health-measure-values dt { color: var(--muted); font-size: 12px; }
+.health-measure-values dd { margin: 1px 0 0; overflow-wrap: anywhere; }
+.health-table-wrap { overflow-x: auto; margin-top: 8px; padding-bottom: 8px; }
+.health-table { width: 100%; min-width: 775px; border-collapse: collapse; font-size: 13px; }
+.health-table caption { color: var(--muted); text-align: left; padding: 6px 0; }
+.health-table :is(th,td) { min-width: 77px; padding: 7px; border: 1px solid var(--line); text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+.health-table th { background: #262140; }
+.health-checklist label { min-height: 38px; gap: 8px; }
+.health-dialog { box-sizing: border-box; width: min(100% - 18px, 560px); max-height: 90vh; max-height: 90dvh; margin: auto; padding: 17px 14px; border-radius: 20px; color: var(--ink); }
+.health-dialog::backdrop { background: #08091fdc; }
+.health-dialog h2 { margin: 0 44px 12px 0; font-size: 19px; }
+.health-field { display: block; min-width: 0; margin: 8px 0 0; }
+.health-field :is(input,textarea,select) { box-sizing: border-box; min-width: 0; padding: 8px 6px; margin: 4px 0 0; }
+.health-substance, .health-fieldset { border: 1px solid var(--line); border-radius: 11px; margin: 9px 0; padding: 8px; min-width: 0; }
+.health-substance summary, .health-history summary { cursor: pointer; color: var(--accent); }
+.health-fields[hidden] { display: none; }
+.health-error { color: #f0a8b8; font-size: 13px; }
+.health-error:empty { display: none; }
+.health-low ul { padding-left: 20px; }
+#health-print-root { display: none; }
+@media print {
+  body:has(#health-print-root) > :not(#health-print-root) { display:none !important; }
+  body:has(#health-print-root) { background:#fff !important; color:#111; color-scheme:light; }
+  #health-print-root { display:block; color:#111; }
+  #health-print-root .health-table { min-width:0; font-size:9pt; }
+  #health-print-root .health-table :is(th,td) { min-width:0; border:1px solid #bbb; }
+  #health-print-root .health-table th { background:#eee; }
+  #health-print-root .health-table caption { color:#222; }
+  #health-print-root tr { break-inside:avoid; }
+}

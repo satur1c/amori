@@ -76,9 +76,14 @@ function reportDailyRows(dates, { includeEvents = true } = {}) {
       systolic: reportNumber(latest('sys')),
       diastolic: reportNumber(latest('dia')),
       temperature: reportNumber(latest('temp')),
+      oxygen: reportNumber(latest('spo2')),
+      glucose: reportNumber(latest('glucose')),
+      respiration: reportNumber(latest('respiration')),
+      weight: reportNumber(latest('weight')),
+      pain: reportNumber(latest('pain')),
       intakes: intakes.get(date)?.length ?? 0,
       transactions: transactions.get(date) ?? [],
-      events: includeEvents ? (state.events ?? []).filter(event => calendarEventOccurs(event, date)) : [],
+      events: includeEvents ? [...(state.events ?? []).filter(event => calendarEventOccurs(event, date)),...healthCalendarNotes(date)] : [],
       journal: journal.get(date)?.length ?? 0,
     };
   });
@@ -134,6 +139,9 @@ const reportSections = {
     ['Записи', row => row.measurements], ['Пульс', row => row.pulse, 'уд/мин'],
     ['Верхнее давление', row => row.systolic, 'мм рт. ст.'], ['Нижнее давление', row => row.diastolic, 'мм рт. ст.'],
     ['Температура', row => row.temperature, '°C'],
+    ['Сатурация SpO₂', row => row.oxygen, '%'], ['Глюкоза', row => row.glucose, 'ммоль/л'],
+    ['Частота дыхания', row => row.respiration, 'вдохов/мин'], ['Вес', row => row.weight, 'кг'],
+    ['Боль', row => row.pain, '/10'],
   ] },
   medication: { title: 'Лекарства', charts: [['Отмеченные приёмы', row => row.intakes]] },
   finance: { title: 'Финансы', charts: [
@@ -230,6 +238,11 @@ function reportDailyDetails(row, section) {
         row.pulse == null ? '' : 'Пульс · ' + reportFormat(row.pulse,'уд/мин'),
         row.systolic != null && row.diastolic != null ? 'Давление · '+row.systolic+'/'+row.diastolic+' мм рт. ст.' : '',
         row.temperature == null ? '' : 'Температура · ' + reportFormat(row.temperature,'°C'),
+        row.oxygen == null ? '' : 'Сатурация SpO₂ · ' + reportFormat(row.oxygen,'%'),
+        row.glucose == null ? '' : 'Глюкоза · ' + reportFormat(row.glucose,'ммоль/л'),
+        row.respiration == null ? '' : 'Частота дыхания · ' + reportFormat(row.respiration,'вдохов/мин'),
+        row.weight == null ? '' : 'Вес · ' + reportFormat(row.weight,'кг'),
+        row.pain == null ? '' : 'Боль · ' + reportFormat(row.pain,'/10'),
         ...row.symptoms.map(text => 'Симптомы · ' + text),
       ].filter(Boolean);
       break;
