@@ -243,7 +243,7 @@ html,body{background:var(--bg);color:var(--ink);margin:0;max-width:100%;overflow
   gap: 8px;
 }
 .planner-heading h1, .planner-heading h2, .planner-task-title h3 { margin: 0; }
-.planner-date-label { text-transform: capitalize; }
+.planner-date-label::first-letter { text-transform: uppercase; }
 .planner-heading .planner-add {
   flex: 0 0 44px;
   min-height: 44px;
@@ -289,7 +289,7 @@ html,body{background:var(--bg);color:var(--ink);margin:0;max-width:100%;overflow
 .planner-task { border-top: 1px solid var(--line); margin-top: 8px; padding: 10px 0 4px; }
 .planner-task-title > div { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
 .planner-task-title .note { font-size: 12px; }
-.planner-task-title .planner-edit { flex: 0 0 44px; min-height: 44px; padding: 8px; }
+.planner-task-title .planner-edit { flex: 0 0 auto; min-height: 44px; padding: 8px 4px; font-size: 12px; }
 .planner-task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 7px; }
 .planner-materials { margin-top: 8px; }
 .planner-materials summary, .planner-library-group summary { cursor: pointer; color: var(--accent); }

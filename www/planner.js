@@ -89,7 +89,7 @@ function plannerTaskRow(task,key,{ setup = false } = {}) {
   return `<article class="planner-task">
     <div class="planner-task-title"><div><small>${safe(plannerTaskRange(task))}${task.plan?.minutes ? ' · '+task.plan.minutes+' мин' : ''}</small>
       <h3>${safe(task.title)}</h3><span class="note">${safe(task.category)}${status ? ' · '+status : ''}</span></div>
-      <button class="subtle planner-edit" data-planner-edit="${taskId}" aria-label="Изменить: ${safe(task.title)}">${icon('settings')}</button>
+      <button class="subtle planner-edit" data-planner-edit="${taskId}" aria-label="Изменить: ${safe(task.title)}">Изменить</button>
     </div>
     ${plannerActivityDetails(task)}
     ${availability || (activity && !setup && key >= day() && !completed && !refused) ? `<div class="planner-task-actions">
