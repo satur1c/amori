@@ -139,18 +139,66 @@ function plannerAgenda() {
 }
 
 function plannerSetupPage() {
-  const ready = state.tasks.some(task => task.enabled && task.plan);
-  const plans = state.tasks.filter(task => task.plan);
+  const planned = state.tasks.some(task => task.enabled && task.plan);
+  const version = window.amoriBuild ? `<small class="note">Версия ${safe(window.amoriBuild)}</small>` : '';
   return `<div class="app planner-setup"><div class="brand">AMORI</div>
-    <section class="card planner-setup-hero"><div class="planner-heading"><h1>Твой распорядок</h1>
-      <button class="primary planner-add" data-planner-add aria-label="Добавить дело">${icon('plus')}</button></div>
-      <p>Настрой время и дни хотя бы одного дела, чтобы открыть AMORI. Позже план можно изменить в разделе «Дела».</p>
-      <div class="planner-task-actions"><button class="secondary" data-planner-manage>Настроить мои дела</button>
-        <button class="secondary" data-routine-settings data-blocks-only>Начало блоков</button></div>
+    <section class="card planner-setup-hero">
+      <h1>Твой распорядок</h1>
+      ${planned ? `<p>Расписание готово. Остальные дела можно настроить после входа.</p>
+        <form id="planner-entry-form"><button class="primary galaxy-wide" type="submit">Открыть AMORI</button></form>`
+      : `<form id="planner-entry-form">
+        <p>Добавь первое дело, чтобы открыть AMORI.</p>
+        <label class="planner-field">Название дела<input name="title" required maxlength="100" placeholder="Например, позавтракать"></label>
+        <label class="planner-field">Время<input name="time" type="time" required value="${safe(routineStarts().morning)}"></label>
+        <fieldset class="planner-weekday-field"><legend>Дни недели</legend>
+          <div class="planner-weekdays">${plannerWeek.map(([value,short,full]) =>
+            `<label class="choice"><input type="checkbox" name="weekday" value="${value}" aria-label="${full}" checked><span>${short}</span></label>`).join('')}</div>
+        </fieldset>
+        <label class="checkrow planner-option"><input name="remind" type="checkbox"> Напомнить в это время</label>
+        <p class="planner-error" role="alert"></p>
+        <button class="primary galaxy-wide" type="submit">Сохранить дело и открыть AMORI</button>
+      </form>`}
+      <div class="planner-task-actions"><button class="secondary" type="button" data-routine-settings data-blocks-only>Начало блоков</button>${version}</div>
     </section>
-    ${plans.length ? `<section class="card"><h2>Настроенные дела</h2>${plans.map(task => plannerTaskRow(task,day(),{setup:true})).join('')}</section>` : ''}
-    <button class="primary galaxy-wide" data-planner-finish ${ready ? '' : 'disabled'}>Открыть AMORI</button>
   </div>`;
+}
+
+function plannerBindEntry() {
+  const form = $('#planner-entry-form');
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const previousTasks = state.tasks;
+    const previousReady = state.plannerReady;
+    if (!state.tasks.some(task => task.enabled && task.plan)) {
+      const data = new FormData(form);
+      const title = String(data.get('title') || '').trim();
+      const time = data.get('time');
+      const days = data.getAll('weekday').map(Number);
+      if (!title || !routineTime(time) || !days.length) {
+        form.querySelector('.planner-error').textContent = 'Укажи название, время и выбери хотя бы один день.';
+        return;
+      }
+      const existing = state.tasks.find(task => String(task.title).trim().toLocaleLowerCase('ru') === title.toLocaleLowerCase('ru'));
+      const starts = routineStarts();
+      const routineBlock = routineBlocks.reduce((block,next) => time >= starts[next.id] ? next.id : block, 'morning');
+      const task = {
+        ...existing, id: existing?.id || id(), title, category: existing?.category || 'Дом',
+        frequency: 'weekly', enabled: true, routineBlock,
+        plan: {date: day(), repeat: 'weekly', days, minutes: existing?.plan?.minutes || 15},
+        guide: {...existing?.guide, time, days, enabled: data.has('remind'), count: existing?.guide?.count ?? 0},
+      };
+      state.tasks = existing ? state.tasks.map(item => item === existing ? task : item) : [...state.tasks,task];
+    }
+    state.plannerReady = true;
+    if (!save()) {
+      state.tasks = previousTasks;
+      state.plannerReady = previousReady;
+      return;
+    }
+    tab = 'today';
+    render();
+    schedule({requestPermission:state.tasks.some(task => task.enabled && task.guide?.enabled)});
+  });
 }
 
 function plannerInline(markup) {
@@ -441,10 +489,7 @@ function plannerControl(event) {
     const form = $('#planner-random-form');
     plannerRoll(form);
   } else if (data.plannerAccept !== undefined) plannerAcceptActivity();
-  else if (data.plannerFinish !== undefined && state.tasks.some(task => task.enabled && task.plan)) {
-    state.plannerReady = true; tab = 'today'; save(); render();
-    schedule({requestPermission:state.tasks.some(task => task.enabled && task.guide?.enabled)});
-  }
+
 }
 
 function installPlanner() {

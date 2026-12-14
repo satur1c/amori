@@ -112,13 +112,19 @@ jobs:
           echo "Actual certificate: $ACTUAL"
           test "$EXPECTED" = "$ACTUAL"
           "$(dirname "$BT")/aapt" dump badging "$APK" | sed -n '1p'
+      - name: Verify packaged planner assets
+        run: |
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          for asset in index.html planner.js vendor/amori-build.js; do
+            unzip -p "$APK" "assets/public/$asset" | cmp - "www/$asset"
+          done
       - name: Name APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk AMORI.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk "AMORI-1.0.${GITHUB_RUN_NUMBER}.apk"
       - name: Upload test APK
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: AMORI
-          path: AMORI.apk
+          name: AMORI-1.0.${{ github.run_number }}
+          path: AMORI-1.0.${{ github.run_number }}.apk
           if-no-files-found: error
           retention-days: 14
