@@ -431,6 +431,7 @@ function installReports() {
   const plugin = reportNative();
   if (!plugin) return;
   plugin.addListener('weeklyReport', event => {
+    if (!plannerUnlocked()) return;
     guidedId = '';
     modal = '';
     tab = 'calendar';

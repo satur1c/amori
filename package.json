@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "configure:android": "node scripts/configure-android.mjs",
-    "check": "node --check www/app.js && node --check www/routines.js && node --check www/reports.js"
+    "check": "node --check www/app.js && node --check www/routines.js && node --check www/reports.js && node --check www/planner-catalog.js && node --check www/planner.js"
   },
   "dependencies": {
     "@capacitor/core": "^7.4.0",

@@ -234,3 +234,108 @@ html,body{background:var(--bg);color:var(--ink);margin:0;max-width:100%;overflow
 .report-day-details h3 { margin: 0 0 6px; font-size: 14px; }
 .report-day-details ul { margin: 5px 0 0; padding-left: 20px; overflow-wrap: anywhere; }
 .report-notifications p { margin: 8px 0; }
+
+.planner-heading, .planner-task-title, .planner-agenda-summary, .planner-date-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.planner-heading h1, .planner-heading h2, .planner-task-title h3 { margin: 0; }
+.planner-date-label { text-transform: capitalize; }
+.planner-heading .planner-add {
+  flex: 0 0 44px;
+  min-height: 44px;
+  padding: 8px;
+  margin: 0;
+  display: grid;
+  place-items: center;
+}
+.planner-heading .planner-add svg { width: 23px; height: 23px; }
+.planner-week {
+  display: grid;
+  grid-template-columns: repeat(7,minmax(0,1fr));
+  gap: 4px;
+  margin: 14px 0 8px;
+}
+.planner-week button {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 3px;
+  min-height: 52px;
+  padding: 4px 1px;
+}
+.planner-week small { font-size: 10px; }
+.planner-date-controls button, .planner-task-actions button { min-height: 44px; }
+.planner-date-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  max-width: 100%;
+}
+.planner-date-picker input { width: auto; margin: 0; padding: 6px; min-height: 40px; }
+.planner-agenda-summary { margin: 12px 0; color: var(--muted); font-size: 12px; }
+.planner-switch, .planner-fields {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 7px;
+}
+.planner-switch button { min-height: 44px; }
+.planner-group { margin-top: 12px; }
+.planner-group h2 small { margin-left: 5px; font-size: 11px; font-weight: 400; }
+.planner-task { border-top: 1px solid var(--line); margin-top: 8px; padding: 10px 0 4px; }
+.planner-task-title > div { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+.planner-task-title .note { font-size: 12px; }
+.planner-task-title .planner-edit { flex: 0 0 44px; min-height: 44px; padding: 8px; }
+.planner-task-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 8px; margin-top: 7px; }
+.planner-materials { margin-top: 8px; }
+.planner-materials summary, .planner-library-group summary { cursor: pointer; color: var(--accent); }
+.planner-setup { padding-top: max(20px,env(safe-area-inset-top)); }
+.planner-setup-hero { background: radial-gradient(ellipse at 100% 0, #523872b0, transparent 70%), var(--paper); }
+.planner-setup-hero p { margin: 10px 0; }
+.planner-setup button:disabled { opacity: .48; cursor: default; }
+.planner-dialog {
+  box-sizing: border-box;
+  width: min(100% - 18px, 550px);
+  max-height: 89vh;
+  max-height: 89dvh;
+  margin: auto;
+  padding: 18px 14px;
+  border-radius: 20px;
+  color: var(--ink);
+  overflow-y: auto;
+}
+.planner-dialog::backdrop { background: #08091fdc; }
+.planner-dialog h2 { margin: 0 40px 12px 0; font-size: 19px; }
+.planner-dialog-close { position: absolute; top: 6px; right: 7px; min-height: 44px; min-width: 44px; }
+.planner-menu, .planner-manage { display: grid; gap: 6px; margin: 8px 0; }
+.planner-menu button, .planner-manage button { min-height: 44px; padding: 8px 11px; overflow-wrap: anywhere; }
+.planner-manage button { display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; }
+.planner-manage button small { flex: 0 0 auto; max-width: 43%; text-align: right; }
+.planner-library-group { padding: 10px 0; border-top: 1px solid var(--line); }
+.planner-library-group summary { min-height: 26px; }
+.planner-field { display: block; min-width: 0; margin: 8px 0 0; }
+.planner-field :is(input,select) { box-sizing: border-box; padding: 7px; min-width: 0; margin-top: 3px; }
+.planner-weekday-field { min-width: 0; margin: 12px 0 6px; padding: 7px; border: 1px solid var(--line); border-radius: 12px; }
+.planner-weekdays { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 3px; }
+.planner-weekdays label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  margin: 0;
+  padding: 4px 0;
+  font-size: 11px;
+}
+.planner-weekdays input { position: absolute; opacity: 0; width: 100%; height: 100%; inset: 0; margin: 0; cursor: pointer; }
+.planner-weekdays label:has(input:checked) { background: #b49acb26; border-color: #c3a6dc; color: #f0d9f0; }
+.planner-weekdays label:has(input:focus-visible) { outline: 2px solid #d5a5bd; }
+.planner-option { margin: 8px 0 0; min-height: 34px; }
+.planner-kits { display: grid; gap: 2px; margin-bottom: 8px; }
+.planner-error { color: #f0a8b8; font-size: 13px; }
+.planner-error:empty { display: none; }
+.planner-activity h3 { margin: 5px 0; }
+.planner-activity ol, .planner-materials ol { padding-left: 20px; }

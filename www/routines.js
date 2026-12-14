@@ -56,12 +56,19 @@ function routineResolved(task, date = day()) {
 
 function routineTaskOnDay(task, date) {
   if (!task.enabled) return false;
+  if (task.plan) return plannerOccurs(task,date);
+  if (state.plannerNewProfile) return false;
   if (task.frequency === 'once') {
     const key = routineDate(date);
     return !Object.keys(state.completed).some(entry =>
       entry.endsWith(':'+task.id) && entry.slice(0, 10) < key && state.completed[entry]);
   }
-  if (task.frequency === 'weekly' && !task.routineBlock && !task.guide?.enabled) return false;
+  if (task.frequency === 'weekly' || task.frequency === 'monthly') {
+    if (!task.routineBlock && !task.guide?.enabled) return false;
+    const days = task.guide?.days;
+    if (days?.length && days.length < 7) return days.includes(date.getDay());
+    return task.frequency === 'weekly' ? date.getDay() === 6 : date.getDate() === 1;
+  }
   return !task.guide?.enabled || (task.guide.days ?? [0,1,2,3,4,5,6]).includes(date.getDay());
 }
 
@@ -95,7 +102,7 @@ function routineCard() {
   const list = [...block.tasks].sort((a,b) =>
     Number(routineResolved(a)) - Number(routineResolved(b)) ||
     (state.energy <= 1 ? Number(b.essential) - Number(a.essential) : 0) ||
-    (a.guide?.enabled ? a.guide.time : '99:99').localeCompare(b.guide?.enabled ? b.guide.time : '99:99'));
+    (plannerTiming(a) || '99:99').localeCompare(plannerTiming(b) || '99:99'));
   const complete = block.tasks.filter(finished).length;
   const buttons = plan.blocks.map(item => `<button type="button" class="choice ${item.id === block.id ? 'picked' : ''}"
       data-routine-block="${item.id}" aria-pressed="${item.id === block.id}" ${item.index > plan.current ? 'disabled' : ''}>
@@ -118,7 +125,7 @@ function routineTaskRow(task) {
   const taskId = safe(task.id);
   const title = safe(task.title);
   const pending = !routineResolved(task);
-  const status = finished(task) ? 'Выполнено' : routineRefused(task) ? 'Отказ' : task.guide?.enabled ? safe(task.guide.time) : '';
+  const status = finished(task) ? 'Выполнено' : routineRefused(task) ? 'Отказ' : safe(plannerTaskRange(task));
   return `<li class="routine-task">
     <div class="routine-task-line"><span>${title}</span>${status ? `<small>${status}</small>` : ''}</div>
     ${pending ? `<div class="routine-task-actions">
@@ -130,16 +137,16 @@ function routineTaskRow(task) {
 
 function routineSettings() {
   const starts = routineStarts();
-  const tasks = state.tasks.filter(task => task.enabled);
+  const tasks = routineDialog?.blocksOnly ? [] : state.tasks.filter(task => task.enabled && !task.plan);
   return `<h2 id="routine-dialog-title">Расписание</h2>
     <form id="routine-settings-form">
       <div class="routine-blocks">${routineBlocks.map(block =>
         `<label class="routine-field">${block.label}<input required type="time" name="start-${block.id}" value="${safe(starts[block.id])}"></label>`).join('')}</div>
-      <p class="note">Выбери блок для дела. Если указать время, AMORI напомнит о нём на Android.</p>
-      ${routineBlocks.map(block => `<details class="routine-settings-group" ${block.id === 'morning' ? 'open' : ''}>
+      ${routineDialog?.blocksOnly ? '' : '<p class="note">Дни, время и напоминания для настроенных дел можно изменить в разделе «Дела».</p>'}
+      ${tasks.length ? routineBlocks.map(block => `<details class="routine-settings-group" ${block.id === 'morning' ? 'open' : ''}>
         <summary>${block.label}</summary>
         ${tasks.filter(task => routineTaskBlock(task) === block.id).map(routineSettingsRow).join('') || '<p class="note">Нет дел</p>'}
-      </details>`).join('')}
+      </details>`).join('') : ''}
       <p class="routine-error" role="alert"></p>
       <button class="primary galaxy-wide" type="submit">Сохранить расписание</button>
     </form>`;
@@ -180,8 +187,10 @@ function routineStats() {
 }
 
 const routineRefusalSteps = [
+  ['Проверь, хочешь ли пропустить именно это дело', 'Остальные дела останутся в плане.', 'Да, это дело'],
   ['Можно сделать один маленький шаг', 'Если сил мало, попробуй начать с самого простого шага.', 'Продолжить отказ'],
   ['Может, позже сегодня?', 'Можно оставить дело в списке и вернуться к нему в удобное время.', 'Всё равно пропустить'],
+  ['Пропуск только на сегодня', 'Настроенные дни и напоминания на будущее сохранятся.', 'Продолжить'],
   ['Записать отказ?', 'Дело будет отмечено в статистике как отказ за сегодня. Завтра оно снова появится по расписанию.', 'Записать отказ'],
 ];
 
@@ -196,7 +205,7 @@ function routineDialogContent() {
   }
   const task = state.tasks.find(item => item.id === routineDialog.taskId);
   const [title, message, action] = routineRefusalSteps[routineDialog.step];
-  return `<small>Проверка ${routineDialog.step + 1} из 3</small>
+  return `<small>Проверка ${routineDialog.step + 1} из ${routineRefusalSteps.length}</small>
     <h2 id="routine-dialog-title">${title}</h2><p><strong>${safe(task?.title)}</strong></p><p>${message}</p>
     <div class="routine-dialog-actions"><button class="secondary" data-routine-close>Оставить в плане</button>
     <button class="primary" data-routine-confirm>${action}</button></div>`;
@@ -303,7 +312,7 @@ function routineSaveSettings(event) {
   routineCloseDialog();
   save();
   render();
-  schedule({ requestPermission: state.tasks.some(task => task.enabled && task.guide?.enabled) });
+  if (plannerUnlocked()) schedule({ requestPermission: state.tasks.some(task => task.enabled && task.guide?.enabled) });
   notice('Расписание сохранено');
 }
 
@@ -311,7 +320,7 @@ function routineClick(event) {
   const button = event.target.closest('button');
   if (!button) return;
   const action = button.dataset;
-  if (action.routineSettings !== undefined) routineShowDialog({ kind: 'settings', origin: button });
+  if (action.routineSettings !== undefined) routineShowDialog({ kind: 'settings', blocksOnly: action.blocksOnly !== undefined, origin: button });
   else if (action.routineStats !== undefined) routineShowDialog({ kind: 'stats', origin: button });
   else if (action.routineClose !== undefined) routineCloseDialog();
   else if (action.routineConfirm !== undefined && routineDialog) routineConfirm();
