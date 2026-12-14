@@ -169,7 +169,8 @@ function plannerRefreshTimer() {
 
 function plannerUpdateToday(action) {
   const { task,key } = plannerDialog;
-  if (key !== day() || !routineTaskOnDay(task,new Date()) || routineIsClosed(task,new Date())) return;
+  if (key !== day() || !task.enabled || (!routineTaskOnDay(task,new Date()) && !spaceTaskArea(task)) ||
+    routineIsClosed(task,new Date())) return;
   const taskKey = routineTaskKey(task);
   const session = state.guided?.[taskKey];
   const previousTimer = session?.planTimer;
@@ -337,7 +338,7 @@ function plannerBindEntry() {
     tab = 'today';
     render();
     scrollTo(0,0);
-    schedule({requestPermission:state.tasks.some(task => task.enabled && task.plan && task.guide?.enabled)});
+    schedule({requestPermission:state.tasks.some(task => task.enabled && task.plan && (task.guide?.enabled || spaceWantsNotice(task)))});
   });
 }
 
@@ -451,6 +452,10 @@ function plannerTemplateTask(template) {
 
 function plannerEditor(task) {
   const setup = !!$('.planner-setup');
+  const area = spaceTaskArea(task);
+  const areaValue = area ? area.room+'/'+area.group : '';
+  const areaOptions = Object.entries(spaceGroups).flatMap(([room,groups]) => Object.entries(groups).map(([group,config]) =>
+    `<option value="${room}/${group}" ${areaValue === room+'/'+group ? 'selected' : ''}>${spaceRooms[room]} · ${config.title}</option>`));
   const category = task.category || 'Дом';
   const categoriesForEditor = [...new Set([category,...plannerCategories])];
   const block = routineTaskBlock(task);
@@ -484,6 +489,16 @@ function plannerEditor(task) {
     <label class="planner-field">${plannerMealKey(task.title) ? 'Что на столе' : 'Заметка о деле'}
       <textarea name="note" rows="2" maxlength="500">${safe(task.note ?? state.profile[plannerMealKey(task.title)] ?? '')}</textarea></label>
     <label class="checkrow planner-option"><input name="qr" type="checkbox" ${task.guide?.mode === 'qr' ? 'checked' : ''}> Подтверждать QR-кодом после таймера</label>
+    <details class="planner-editor-options space-chore-options" ${area ? 'open' : ''}><summary>Место и напоминание об уходе</summary>
+      <label class="planner-field">Место<select name="space-area" data-planner-space-area><option value="">Без привязки</option>${areaOptions.join('')}</select></label>
+      <fieldset class="space-chore-reminder" ${area ? '' : 'hidden disabled'}>
+        <legend>Если давно не делали</legend>
+        <label class="checkrow planner-option"><input name="space-remind" type="checkbox" ${task.roomRemind ? 'checked' : ''}> Напоминать</label>
+        <div class="planner-fields"><label class="planner-field">Через сколько дней<input name="space-days" type="number" min="1" max="365"
+          value="${safe(task.roomReminderDays ?? 7)}" required></label>
+          <label class="planner-field">Во сколько<input name="space-time" type="time" value="${safe(task.roomReminderTime ?? '18:00')}" required></label></div>
+      </fieldset>
+    </details>
     <details class="planner-editor-options"><summary>Другие настройки</summary>
     <label class="checkrow planner-option"><input name="enabled" type="checkbox" ${(setup && !task.plan) || task.enabled !== false ? 'checked' : ''}> Дело включено</label>
     <label class="checkrow planner-option"><input name="essential" type="checkbox" ${task.essential ? 'checked' : ''}> Важное дело</label>
@@ -558,11 +573,16 @@ function plannerSaveTask(form) {
     return;
   }
   const { suggestedMinutes, ...original } = plannerDialog.task;
+  const [room,roomGroup] = String(data.get('space-area') || '').split('/');
   const task = {
     ...original, id:original.id || id(), title, category:data.get('category'), routineBlock:data.get('block'),
     frequency:repeat, enabled:data.has('enabled'), essential:data.has('essential'),
     plan:{ date, repeat, days, minutes:Number(data.get('minutes')) },
     note:String(data.get('note')).trim(),
+    room:room || '',roomGroup:roomGroup || '',roomRemind:!!room && data.has('space-remind'),
+    roomSince:room ? original.roomSince || day() : '',
+    roomReminderDays:room ? Number(data.get('space-days')) : undefined,
+    roomReminderTime:room ? data.get('space-time') : undefined,
     guide:{ ...guideConfig({...original,title}), mode:data.has('qr') ? 'qr' : original.guide?.mode === 'qr' ? 'steps' : guideConfig(original).mode, time, days, enabled:data.has('remind'), count:original.guide?.count ?? 0 },
   };
   plannerCommitTask(task);
@@ -581,7 +601,7 @@ function plannerCommitTask(task) {
   plannerClose();
   render();
   if (setup) document.querySelector(`.planner-setup [data-planner-block="${CSS.escape(focusedBlock)}"]`)?.focus({preventScroll:true});
-  if (plannerUnlocked()) schedule({requestPermission:task.enabled && task.guide.enabled});
+  if (plannerUnlocked()) schedule({requestPermission:task.enabled && (task.guide.enabled || spaceWantsNotice(task))});
 }
 
 function plannerAcceptActivity() {
@@ -732,6 +752,9 @@ function installPlanner() {
       input.form.elements.block.value = routineBlockAt(input.value);
     } else if (input.name === 'block' && input.form?.id === 'planner-task-form') {
       input.form.elements.time.removeAttribute('data-planner-auto-block');
+    } else if (input.matches('[data-planner-space-area]')) {
+      const fieldset = input.form.querySelector('.space-chore-reminder');
+      fieldset.hidden = fieldset.disabled = !input.value;
     } else if (input.matches('[data-planner-repeat]')) {
       const fieldset = $('#planner-weekdays');
       fieldset.hidden = fieldset.disabled = input.value !== 'weekly';

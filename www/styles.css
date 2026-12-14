@@ -517,3 +517,155 @@ button, button :is(span,strong,small) { text-align: center; }
 #qr-scan-area { margin-top: 12px; }
 #qr-scan-area video { width: 100%; max-height: 35vh; border-radius: 12px; }
 #qr-scan-area p:empty { display: none; }
+
+/* Kitchen and bathroom */
+.space-world { display: grid; gap: 14px; min-width: 0; }
+.space-world > .card { margin: 0; }
+.space-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.space-heading > div { min-width: 0; overflow-wrap: anywhere; }
+.space-heading h1 { line-height: 1.16; }
+.space-close { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; font-size: 24px; }
+.space-room-tiles .tile { display: grid; place-items: center; align-content: center; gap: 6px; min-height: 126px; }
+.space-room-tiles .tile .icon { width: 28px; height: 28px; margin: 0; }
+.space-room-actions, .space-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+.space-room-actions button, .space-actions button { min-height: 44px; }
+.space-room-actions button { flex: 1 1 120px; }
+.space-world .space-scene { margin: 0; }
+.kitchen-scene .space-wide-cupboard { left: 8%; width: 39%; }
+.k-cooking {
+  position: absolute;
+  left: 69%;
+  top: 54%;
+  width: 24%;
+  height: 34%;
+  background: linear-gradient(160deg,#9691ae,#514762 50%,#3b304a);
+  border: 2px solid #d5c2ee60;
+  border-radius: 8px;
+}
+.k-cooking i { position: absolute; width: 12%; aspect-ratio: 1; background: #d3bcd9; border-radius: 50%; top: 12%; }
+.k-cooking i:nth-child(1) { left: 12%; }.k-cooking i:nth-child(2) { left: 31%; }
+.k-cooking i:nth-child(3) { left: 54%; }.k-cooking i:nth-child(4) { left: 74%; }
+.k-cooking b { position: absolute; inset: 34% 10% 12%; border: 3px solid #aa91ba; border-radius: 5px; background: #241e36; }
+.space-scene .k-cooking span { left: 1px; right: 1px; }
+.space-door {
+  position: relative;
+  min-height: 346px;
+  max-width: 380px;
+  width: 100%;
+  justify-self: center;
+  padding: 26px max(16px,7%) 74px;
+  border: 2px solid #cbb8df95;
+  border-radius: 26px 26px 18px 18px;
+  background: linear-gradient(100deg,#47415d,#807497 31%,#625778 80%,#372c50);
+  box-shadow: inset 12px 0 20px #efe0ff14, inset -12px 0 20px #130d2d65, 0 18px 35px #0b081b7d;
+}
+.space-door-pantry, .space-door-bath {
+  background: repeating-linear-gradient(90deg,transparent 0 12px,#8f6f7a16 13px 15px),
+    linear-gradient(105deg,#64475d,#8c6578 52%,#62495e);
+}
+.space-door-handle { position: absolute; bottom: 20px; inset-inline: max(16px,7%); min-height: 44px; background: #251b36; }
+.space-sticker {
+  display: grid;
+  place-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+  width: min(100%,235px);
+  min-height: 82px;
+  padding: 12px;
+  margin: 10px auto 16px;
+  border: 1px solid #1810243b;
+  border-radius: 3px 4px 12px 4px;
+  transform: rotate(-3deg);
+  background: #f0d7a1;
+  color: #382944;
+  box-shadow: 0 5px 8px #170f2658;
+}
+.space-sticker-stock { background: #d5c5ec; transform: rotate(3deg); }
+.space-sticker small { color: #504060; }
+.space-shelves {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 2px solid #bca3d66b;
+  border-radius: 22px;
+  background: linear-gradient(135deg,#3b3355,#25203a);
+}
+.space-shelf {
+  display: grid;
+  min-width: 0;
+  padding: 0 9px 5px;
+  border-bottom: 5px solid #ab96c680;
+  border-radius: 6px;
+  background: #130f26bd;
+}
+.space-shelf-field { position: relative; display: grid; gap: 5px; place-items: center; min-height: 61px; width: 100%;
+  padding: 10px 24px; border: 0; background: none; color: var(--ink); overflow-wrap: anywhere; }
+.space-shelf-field span { color: var(--muted); font-size: 13px; }
+.space-shelf-field .space-shelf-plus { position: absolute; right: 4px; top: 12px; font-size: 20px; color: var(--accent); }
+.space-shelf-items { border-top: 1px solid var(--line); padding: 7px 0 3px; }
+.space-shelf-items summary { color: var(--accent); font-size: 13px; cursor: pointer; }
+.space-shelf-items ul, .space-shopping-list, .book-recipes, .book-menu ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.space-shelf-items button { min-height: 40px; }
+.space-urgent { border-color: #dbb4846b; }
+.space-urgent .space-heading h2 { color: #f1d2a7; }
+.space-shopping-list li, .book-menu li {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line);
+}
+.space-shopping-list small, .book-menu small { display: block; }
+.space-shopping-list div, .book-menu li > div { min-width: 0; overflow-wrap: anywhere; }
+.space-shopping-list button { min-height: 44px; }
+.space-dialog {
+  box-sizing: border-box;
+  width: min(92vw,510px);
+  max-height: 89dvh;
+  overflow: auto;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+}
+.space-dialog::backdrop { background: #080619cc; }
+.space-form { display: grid; gap: 10px; align-items: end; margin: 10px 0; }
+.space-form .planner-field { margin: 0; }
+.space-form :is(button,input,select) { min-height: 44px; }
+.space-form input, .space-form textarea, .space-form select { width: 100%; }
+.space-form .space-actions button { flex: 1 1 110px; }
+.book-tabs button { flex: 1; min-height: 44px; }
+.kitchen-book .book-category { background: linear-gradient(130deg,#392b3e,#231b32); border-color: #d2a98a48; }
+.book-category summary { min-height: 34px; cursor: pointer; color: #edd0b6; }
+.book-recipes li+li { border-top: 1px solid #dbc1a62a; }
+.book-recipes button {
+  display: grid; gap: 3px; place-items: center; width: 100%; min-height: 48px; padding: 5px; overflow-wrap: anywhere;
+  color: var(--ink); background: transparent; border: 0;
+}
+.book-recipes strong { font-weight: 550; }
+.space-recipe-detail h3 { margin-top: 14px; }
+.space-recipe-detail li { margin: 5px 0; }
+.space-recipe-missing { padding: 12px; margin-bottom: 12px; border: 1px solid #e3b46b6e; border-radius: 10px; }
+.space-recipe-missing h3 { margin-top: 0; color: #f1d2a7; }
+.space-recipe-menu, .space-chore-ideas { margin-top: 14px; }
+.space-recipe-menu summary, .space-chore-ideas summary { cursor: pointer; color: var(--accent); margin-bottom: 9px; }
+.space-timer-form { grid-template-columns: minmax(0,1fr) auto; align-items: end; }
+.space-timer { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.space-timer output { font-variant-numeric: tabular-nums; }
+.space-chore-reminder { min-width: 0; margin: 10px 0; padding: 8px; border: 1px solid var(--line); border-radius: 10px; }
+.space-exit-actions { margin-top: 16px; }
+.book-cover {
+  padding: 14px;
+  overflow: hidden;
+  border: 1px solid #d5ab865c;
+  border-radius: 17px;
+  background: linear-gradient(135deg,#472f3d,#261e31 75%);
+}
+.book-oven {
+  position: relative; display: flex; justify-content: center; gap: 8px; width: min(60%,180px); height: 74px;
+  margin: 12px auto 0; padding: 8px; border: 1px solid #c6a1948a; border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(150deg,#967586,#523c54); box-shadow: 0 7px 18px #13102270;
+  animation: oven-approach 240ms ease-out both;
+}
+.book-oven i { width: 7px; height: 7px; border-radius: 50%; background: #e8bf9c; }
+.book-oven span {
+  position: absolute; inset: 25px 12px 9px; border: 2px solid #c59ba4a6; border-radius: 4px;
+  background: radial-gradient(ellipse at 30% 20%,#e0ad6c94,#281e30 70%);
+}
+@keyframes oven-approach { from { transform: scale(.84); opacity: .6; } to { transform: scale(1); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .book-oven { animation: none; } }

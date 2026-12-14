@@ -1,6 +1,6 @@
 import {existsSync,mkdirSync,writeFileSync} from 'node:fs';
 import {build} from 'esbuild';
-for(const f of ['www/index.html','www/app.js','www/routines.js','www/reports.js','www/planner-catalog.js','www/planner.js','www/health.js','www/qr.js','www/styles.css']) if(!existsSync(f)) throw Error('Missing '+f);
+for(const f of ['www/index.html','www/app.js','www/routines.js','www/reports.js','www/planner-catalog.js','www/planner.js','www/health.js','www/qr.js','www/spaces.js','www/recipes.js','www/styles.css']) if(!existsSync(f)) throw Error('Missing '+f);
 mkdirSync('www/vendor',{recursive:true});
 const run = process.env.GITHUB_RUN_NUMBER;
 writeFileSync('www/vendor/amori-build.js', 'window.amoriBuild = '+JSON.stringify(/^\d+$/.test(run ?? '') ? '1.0.'+run : null)+';\n');

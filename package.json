@@ -6,10 +6,11 @@
   "scripts": {
     "build": "node scripts/build.mjs",
     "configure:android": "node scripts/configure-android.mjs",
-    "check": "node --check www/app.js && node --check www/routines.js && node --check www/reports.js && node --check www/planner-catalog.js && node --check www/planner.js && node --check www/health.js && node --check www/qr.js && node --test tests/reports-startup.test.mjs"
+    "check": "node --check www/app.js && node --check www/routines.js && node --check www/reports.js && node --check www/planner-catalog.js && node --check www/planner.js && node --check www/health.js && node --check www/qr.js && node --check www/spaces.js && node --check www/recipes.js && node --test tests/reports-startup.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.0",
+    "@capacitor/app": "^7.1.2",
     "@capacitor/cli": "^7.4.0",
     "@capacitor/core": "^7.4.0",
     "@capacitor/local-notifications": "^7.0.0",
