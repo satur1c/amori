@@ -309,6 +309,8 @@ html,body{background:var(--bg);color:var(--ink);margin:0;max-width:100%;overflow
   overflow-y: auto;
 }
 .planner-dialog::backdrop { background: #08091fdc; }
+.planner-inline { position: relative; scroll-margin-top: 16px; }
+.planner-inline h2 { margin: 0 42px 12px 0; font-size: 19px; }
 .planner-dialog h2 { margin: 0 40px 12px 0; font-size: 19px; }
 .planner-dialog-close { position: absolute; top: 6px; right: 7px; min-height: 44px; min-width: 44px; }
 .planner-menu, .planner-manage { display: grid; gap: 6px; margin: 8px 0; }

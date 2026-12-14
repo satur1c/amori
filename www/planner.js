@@ -19,11 +19,17 @@ function plannerDateValid(date) {
     !Number.isNaN(new Date(date+'T12:00:00').getTime()) && routineDate(new Date(date+'T12:00:00')) === date;
 }
 
+function plannerSavedDays(task) {
+  if (Array.isArray(task.plan?.days)) return task.plan.days;
+  if (Array.isArray(task.guide?.days)) return task.guide.days;
+  return [];
+}
+
 function plannerOccurs(task,date) {
   const plan = task.plan;
   const key = routineDate(date);
   if (!plan || key < plan.date) return false;
-  return plan.repeat === 'once' ? plan.date === key : plan.days.includes(date.getDay());
+  return plan.repeat === 'once' ? plan.date === key : plannerSavedDays(task).includes(date.getDay());
 }
 
 function plannerTiming(task) {
@@ -147,8 +153,30 @@ function plannerSetupPage() {
   </div>`;
 }
 
+function plannerInline(markup) {
+  const setup = $('.planner-setup');
+  let panel = $('#task-planner-dialog');
+  if (panel?.tagName !== 'SECTION') {
+    panel?.remove();
+    panel = document.createElement('section');
+    panel.id = 'task-planner-dialog';
+    panel.className = 'card planner-inline';
+    panel.setAttribute('aria-labelledby','planner-dialog-title');
+    if (setup) setup.querySelector('.planner-setup-hero').after(panel);
+    else ($('#app main') || $('#app')).prepend(panel);
+  }
+  panel.innerHTML = markup;
+  panel.scrollIntoView({block:'start'});
+  panel.querySelector('h2')?.focus({preventScroll:true});
+}
+
 function plannerShow(kind,options = {}) {
   plannerDialog = { kind, ...options };
+  const markup = `<button class="subtle planner-dialog-close" data-planner-close aria-label="Закрыть">✕</button>${plannerDialogBody()}`;
+  if ($('.planner-setup') || typeof window.HTMLDialogElement?.prototype.showModal !== 'function') {
+    plannerInline(markup);
+    return;
+  }
   let dialog = $('#task-planner-dialog');
   if (dialog && !dialog.open) { dialog.remove(); dialog = null; }
   if (!dialog) {
@@ -164,8 +192,13 @@ function plannerShow(kind,options = {}) {
     });
     document.body.append(dialog);
   }
-  dialog.innerHTML = `<button class="subtle planner-dialog-close" data-planner-close aria-label="Закрыть">✕</button>${plannerDialogBody()}`;
-  if (!dialog.open) dialog.showModal();
+  dialog.innerHTML = markup;
+  try {
+    if (!dialog.open) dialog.showModal();
+  } catch {
+    plannerInline(markup);
+    return;
+  }
   dialog.querySelector('h2')?.focus({preventScroll:true});
   dialog.scrollTop = 0;
 }
@@ -198,13 +231,14 @@ function plannerDialogBody() {
 
 function plannerRepeatLabel(task) {
   if (!task.plan) return 'Настроить';
-  return task.plan.repeat === 'once' ? task.plan.date
-    : plannerWeek.filter(([dayIndex]) => task.plan.days.includes(dayIndex)).map(([,label]) => label).join(', ');
+  if (task.plan.repeat === 'once') return task.plan.date || 'Уточнить дату';
+  const days = plannerSavedDays(task);
+  return plannerWeek.filter(([dayIndex]) => days.includes(dayIndex)).map(([,label]) => label).join(', ') || 'Уточнить дни';
 }
 
 function plannerLibrary(query = '') {
-  query = query.trim().toLocaleLowerCase('ru').replaceAll('ё','е');
-  const matches = text => text.toLocaleLowerCase('ru').replaceAll('ё','е').includes(query);
+  query = query.trim().toLocaleLowerCase('ru').replace(/ё/g,'е');
+  const matches = text => text.toLocaleLowerCase('ru').replace(/ё/g,'е').includes(query);
   const groups = plannerCategories.map(category => [category,plannerTemplates.map((entry,index) => ({...entry,index}))
     .filter(entry => entry.category === category && (matches(category) || matches(entry.title)))]);
   return groups.filter(([,items]) => items.length).map(([category,items]) =>
@@ -218,8 +252,9 @@ function plannerEditor(task) {
   const categoriesForEditor = [...new Set([category,...plannerCategories])];
   const block = routineTaskBlock(task);
   const date = task.plan?.date ?? plannerDate ?? day();
-  const selected = task.plan?.days ?? (task.guide?.days?.length && task.guide.days.length < 7
-    ? task.guide.days : ['weekly','monthly'].includes(task.frequency) || category === 'Стирка' ? [6] : [0,1,2,3,4,5,6]);
+  const savedDays = plannerSavedDays(task);
+  const selected = Array.isArray(task.plan?.days) || savedDays.length
+    ? savedDays : ['weekly','monthly'].includes(task.frequency) || category === 'Стирка' ? [6] : [0,1,2,3,4,5,6];
   const repeat = task.plan?.repeat ?? (task.frequency === 'once' ? 'once' : 'weekly');
   return plannerTitle(task.id ? 'Изменить дело' : 'Новое дело')+`<form id="planner-task-form">
     <label class="planner-field">Название<input name="title" value="${safe(task.title || '')}" required maxlength="100"></label>
@@ -359,7 +394,7 @@ function plannerClose() {
   const dialog = $('#task-planner-dialog');
   const origin = plannerDialog?.origin;
   plannerDialog = null;
-  dialog?.close();
+  if (dialog?.open) dialog.close();
   dialog?.remove();
   if (origin?.isConnected) origin.focus();
 }
